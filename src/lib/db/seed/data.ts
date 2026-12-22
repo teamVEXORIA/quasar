@@ -643,25 +643,66 @@ export async function runSeed(force = false): Promise<{ seeded: boolean; message
     });
   }
 
-  const ruleId = crypto.randomUUID();
-  await db.insert(ruleSets).values({
-    id: ruleId,
-    tenantId: SEED_IDS.tenantA,
-    driveId: infosysDriveId,
-    name: "Infosys - Systems Engineer",
-    version: 3,
-    sentence: "Students with CGPA at least 6.5, and active backlogs at most 0, and branch is one of CSE, IT, ECE.",
-    definition: {
-      version: 3,
+  const infosysRuleId = crypto.randomUUID();
+  const tcsRuleId = crypto.randomUUID();
+  const razorpayRuleId = crypto.randomUUID();
+
+  await db.insert(ruleSets).values([
+    {
+      id: infosysRuleId,
+      tenantId: SEED_IDS.tenantA,
+      driveId: infosysDriveId,
       name: "Infosys - Systems Engineer",
-      all: [
-        { fact: "cgpa", op: ">=", value: 6.5 },
-        { fact: "active_backlogs", op: "<=", value: 0 },
-        { fact: "branch", op: "in", value: ["CSE", "IT", "ECE"] },
-      ],
+      version: 3,
+      sentence: "Students with CGPA at least 6.5, and active backlogs at most 0, and branch is one of CSE, IT, ECE.",
+      definition: {
+        version: 3,
+        name: "Infosys - Systems Engineer",
+        all: [
+          { fact: "cgpa", op: ">=", value: 6.5 },
+          { fact: "active_backlogs", op: "<=", value: 0 },
+          { fact: "branch", op: "in", value: ["CSE", "IT", "ECE"] },
+        ],
+      },
+      createdBy: SEED_IDS.users.officerA1,
     },
-    createdBy: SEED_IDS.users.officerA1,
-  });
+    {
+      id: tcsRuleId,
+      tenantId: SEED_IDS.tenantA,
+      driveId: tcsDriveId,
+      name: "TCS Digital - Software Engineer",
+      version: 1,
+      sentence: "Students with CGPA at least 7.0, and active backlogs at most 0, and branch is one of CSE, IT, ECE.",
+      definition: {
+        version: 1,
+        name: "TCS Digital - Software Engineer",
+        all: [
+          { fact: "cgpa", op: ">=", value: 7.0 },
+          { fact: "active_backlogs", op: "<=", value: 0 },
+          { fact: "branch", op: "in", value: ["CSE", "IT", "ECE"] },
+        ],
+      },
+      createdBy: SEED_IDS.users.officerA1,
+    },
+    {
+      id: razorpayRuleId,
+      tenantId: SEED_IDS.tenantA,
+      driveId: razorpayDriveId,
+      name: "Razorpay - Backend Engineer",
+      version: 1,
+      sentence: "Students with CGPA at least 7.5, and active backlogs at most 0, and branch is one of CSE, IT.",
+      definition: {
+        version: 1,
+        name: "Razorpay - Backend Engineer",
+        all: [
+          { fact: "cgpa", op: ">=", value: 7.5 },
+          { fact: "active_backlogs", op: "<=", value: 0 },
+          { fact: "branch", op: "in", value: ["CSE", "IT"] },
+        ],
+      },
+      createdBy: SEED_IDS.users.officerA1,
+    },
+  ]);
 
   await db.insert(drives).values([
     {
@@ -672,7 +713,7 @@ export async function runSeed(force = false): Promise<{ seeded: boolean; message
       stage: "Eligible list approved",
       windowStart: daysFromNow(8),
       windowEnd: daysFromNow(9),
-      ruleSetId: ruleId,
+      ruleSetId: infosysRuleId,
       mode: "On-campus",
     },
     {
@@ -683,7 +724,7 @@ export async function runSeed(force = false): Promise<{ seeded: boolean; message
       stage: "JD received",
       windowStart: daysFromNow(13),
       windowEnd: daysFromNow(14),
-      ruleSetId: ruleId,
+      ruleSetId: tcsRuleId,
       mode: "On-campus",
     },
     {
@@ -694,7 +735,7 @@ export async function runSeed(force = false): Promise<{ seeded: boolean; message
       stage: "Accepted",
       windowStart: daysFromNow(17),
       windowEnd: daysFromNow(18),
-      ruleSetId: ruleId,
+      ruleSetId: razorpayRuleId,
       mode: "Hybrid",
     },
   ]);
@@ -742,7 +783,7 @@ export async function runSeed(force = false): Promise<{ seeded: boolean; message
       tenantId: SEED_IDS.tenantA,
       driveId: infosysDriveId,
       studentId: SEED_IDS.rahulStudent,
-      ruleSetId: ruleId,
+      ruleSetId: infosysRuleId,
       ruleVersion: 3,
       eligible: false,
       passed: ["CGPA is 7.4 (at least 6.5)", "Branch is CSE (in CSE, IT, ECE)"],
@@ -756,8 +797,8 @@ export async function runSeed(force = false): Promise<{ seeded: boolean; message
       tenantId: SEED_IDS.tenantA,
       driveId: tcsDriveId,
       studentId: SEED_IDS.rahulStudent,
-      ruleSetId: ruleId,
-      ruleVersion: 3,
+      ruleSetId: tcsRuleId,
+      ruleVersion: 1,
       eligible: false,
       passed: ["CGPA is 7.4 (at least 7.0)", "Branch is CSE"],
       failed: ["Active backlogs must be 0 and you have 1."],

@@ -35,10 +35,22 @@ export async function POST(
         .limit(1);
 
       if (!attempt || attempt.studentId !== session.studentId) {
-        throw new Error("Test attempt not found.");
+        return { errorStatus: 404 as const, errorMessage: "Test attempt not found." };
+      }
+
+      if (attempt.kind !== "skill_test" || !attempt.skillId) {
+        return { errorStatus: 400 as const, errorMessage: "Attempt is not a skill test." };
+      }
+
+      if (attempt.finishedAt !== null) {
+        return { errorStatus: 409 as const, errorMessage: "This test attempt has already been submitted." };
       }
 
       const questionIds = ((attempt.detail?.questionIds as string[]) ?? []);
+      if (questionIds.length === 0) {
+        return { errorStatus: 400 as const, errorMessage: "Test attempt has no questions." };
+      }
+
       const questions = await tx
         .select()
         .from(questionBank)
@@ -100,7 +112,7 @@ export async function POST(
         })
         .where(eq(attempts.id, attemptId));
 
-      const skillId = attempt.skillId!;
+      const skillId = attempt.skillId;
       const skillName = SKILL_BY_ID.get(skillId)?.name ?? skillId;
 
       if (baseConfidence > 0) {
@@ -161,6 +173,10 @@ export async function POST(
         skillResult,
       };
     });
+
+    if ("errorStatus" in res) {
+      return NextResponse.json({ error: res.errorMessage }, { status: res.errorStatus });
+    }
 
     return NextResponse.json(res);
   } catch (err) {

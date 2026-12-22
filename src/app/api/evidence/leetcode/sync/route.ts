@@ -4,10 +4,11 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db/client";
-import { evidence, studentSkills, students } from "@/lib/db/schema";
+import { consents, evidence, studentSkills, students } from "@/lib/db/schema";
 import { syncLeetCodeProfile } from "@/lib/adapters/leetcode";
 import { recomputeSkillState } from "@/lib/proof/recompute";
 import { SKILL_BY_ID } from "@/lib/proof/taxonomy";
+import { BRAND } from "@/lib/config/brand";
 import { appendAuditLog } from "@/lib/audit/logger";
 
 const LeetCodeSchema = z.object({
@@ -33,10 +34,41 @@ export async function POST(req: Request) {
         .set({ leetcodeUsername: lc.username, updatedAt: now })
         .where(eq(students.id, studentId));
 
+      // Ensure leetcode_reading consent is recorded when student explicitly runs Sync
+      const [existingConsent] = await tx
+        .select()
+        .from(consents)
+        .where(and(eq(consents.studentId, studentId), eq(consents.purpose, "leetcode_reading")))
+        .limit(1);
+
+      if (!existingConsent) {
+        await tx.insert(consents).values({
+          id: crypto.randomUUID(),
+          tenantId: session.tenantId,
+          studentId,
+          purpose: "leetcode_reading",
+          grantedAt: now,
+          noticeVersion: BRAND.noticeVersion,
+        });
+      } else if (existingConsent.revokedAt) {
+        await tx
+          .update(consents)
+          .set({ grantedAt: now, revokedAt: null, updatedAt: now })
+          .where(eq(consents.id, existingConsent.id));
+      }
+
+      // Snapshot previous auto-synced leetcode skills so removed ones also get recomputed
+      const prevLcEvidence = await tx
+        .select({ skillId: evidence.skillId })
+        .from(evidence)
+        .where(and(eq(evidence.studentId, studentId), eq(evidence.type, "leetcode")));
+      const prevLcSkillIds = new Set(prevLcEvidence.map((row) => row.skillId));
+
       await tx
         .delete(evidence)
         .where(and(eq(evidence.studentId, studentId), eq(evidence.type, "leetcode")));
 
+      const newLcSkillIds = new Set<string>();
       const skillChanges: Array<{
         skillId: string;
         skillName: string;
@@ -48,6 +80,7 @@ export async function POST(req: Request) {
       for (const sig of lc.signals) {
         const skill = SKILL_BY_ID.get(sig.skillId);
         if (!skill) continue;
+        newLcSkillIds.add(sig.skillId);
 
         const [prev] = await tx
           .select()
@@ -80,6 +113,37 @@ export async function POST(req: Request) {
 
         skillChanges.push({
           skillId: sig.skillId,
+          skillName: skill.name,
+          beforeState: prev?.state ?? "missing",
+          afterState: updated.state,
+          confidence: updated.confidence,
+        });
+      }
+
+      // Recompute any skills that previously had LeetCode evidence but are no longer present
+      for (const removedSkillId of prevLcSkillIds) {
+        if (newLcSkillIds.has(removedSkillId)) continue;
+        const skill = SKILL_BY_ID.get(removedSkillId);
+        if (!skill) continue;
+
+        const [prev] = await tx
+          .select()
+          .from(studentSkills)
+          .where(and(eq(studentSkills.studentId, studentId), eq(studentSkills.skillId, removedSkillId)))
+          .limit(1);
+
+        const updated = await recomputeSkillState({
+          tx,
+          tenantId: session.tenantId,
+          studentId,
+          skillId: removedSkillId,
+          actorType: "agent",
+          actorId: "ingestion-agent",
+          source: "leetcode",
+        });
+
+        skillChanges.push({
+          skillId: removedSkillId,
           skillName: skill.name,
           beforeState: prev?.state ?? "missing",
           afterState: updated.state,

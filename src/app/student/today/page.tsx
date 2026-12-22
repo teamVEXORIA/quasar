@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
 import { ArrowRight, CheckCircle2, Clock } from "lucide-react";
 import { requireWorkspaceSession } from "@/lib/auth/current-user";
 import { withTenant } from "@/lib/db/client";
@@ -8,6 +8,8 @@ import {
   companies,
   drives,
   eligibilityDecisions,
+  roadmaps,
+  roadmapSteps,
   roleSkills,
   roles,
   studentSkills,
@@ -55,7 +57,35 @@ export default async function StudentTodayPage() {
       ? await tx.select().from(roleSkills).where(eq(roleSkills.roleId, firstDrive.roleId))
       : [];
 
-    return { mySkills, upcomingDrives, decisions, firstDrive, firstRoleSkills };
+    const [latestRoadmap] = await tx
+      .select({
+        id: roadmaps.id,
+        roleId: roadmaps.roleId,
+        roleTitle: roles.title,
+      })
+      .from(roadmaps)
+      .innerJoin(roles, eq(roadmaps.roleId, roles.id))
+      .where(and(eq(roadmaps.studentId, session.studentId!), isNull(roadmaps.supersededBy)))
+      .orderBy(desc(roadmaps.createdAt))
+      .limit(1);
+
+    const nextRoadmapStep = latestRoadmap
+      ? (
+          await tx
+            .select()
+            .from(roadmapSteps)
+            .where(
+              and(
+                eq(roadmapSteps.roadmapId, latestRoadmap.id),
+                ne(roadmapSteps.status, "completed")
+              )
+            )
+            .orderBy(asc(roadmapSteps.stepOrder))
+            .limit(1)
+        )[0] ?? null
+      : null;
+
+    return { mySkills, upcomingDrives, decisions, firstDrive, firstRoleSkills, latestRoadmap, nextRoadmapStep };
   });
 
   const skillStateMap = new Map(data.mySkills.map((s) => [s.skillId, s]));
@@ -256,6 +286,32 @@ export default async function StudentTodayPage() {
               </p>
               <p className="text-[15px] text-white leading-relaxed">{nextAction.note}</p>
             </div>
+
+            {data.latestRoadmap && data.nextRoadmapStep && (
+              <div className="rounded-2xl bg-white border border-[#DDE1EC] p-5 shadow-xs space-y-3">
+                <p className="font-mono-proof text-[14px] text-[#1E4D3B] font-semibold">
+                  Active Roadmap · {data.latestRoadmap.roleTitle}
+                </p>
+                <p className="text-[16px] font-bold text-[#15201A]">
+                  {data.nextRoadmapStep.title}
+                </p>
+                <p className="text-[14px] text-[#5C6860]">
+                  Due{" "}
+                  {new Date(data.nextRoadmapStep.dueOn).toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "short",
+                  })}{" "}
+                  · ~{data.nextRoadmapStep.hours}h
+                </p>
+                <Link
+                  href={`/student/companies/${data.latestRoadmap.roleId}`}
+                  className="btn-text inline-flex items-center gap-1"
+                >
+                  <span>Open full roadmap</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            )}
           </aside>
         </div>
       </div>

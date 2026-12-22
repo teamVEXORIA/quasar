@@ -9,8 +9,8 @@
 - [x] Student Workspace: Today, My Proof (evidence thread + Why drawer), Link Evidence, Theory Tests, My Privacy
 
 ## Phase 2: Match Layer & Mock Drive (M2)
-- [ ] Companies, roles, JD reader, Gap Analysis (4 blocks + stack adjacency), Best-fit list, Dated Roadmap
-- [ ] 3-Round Mock Drive (Aptitude, JS Web Worker Machine Test, Rubric Interview) + Printed Scorecard
+- [x] Companies, roles, JD reader, Gap Analysis (4 blocks + stack adjacency), Best-fit list, Dated Roadmap
+- [x] 3-Round Mock Drive (Aptitude, JS Web Worker Machine Test, Rubric Interview) + Printed Scorecard
 
 ## Phase 3: Officer Workflow & Recruiter Flow (M3)
 - [ ] Sentence Rule Builder, Eligibility Agent, Approval Tray (`Approve / Reject / Edit` loop)

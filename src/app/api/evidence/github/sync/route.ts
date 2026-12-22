@@ -75,11 +75,19 @@ export async function POST(req: Request) {
           .where(eq(consents.id, existingConsent.id));
       }
 
+      // Snapshot previous auto-synced github skills so removed ones also get recomputed
+      const prevGhEvidence = await tx
+        .select({ skillId: evidence.skillId })
+        .from(evidence)
+        .where(and(eq(evidence.studentId, studentId), eq(evidence.type, "github")));
+      const prevGhSkillIds = new Set(prevGhEvidence.map((row) => row.skillId));
+
       // Replace previous auto-synced github evidence for clean re-sync
       await tx
         .delete(evidence)
         .where(and(eq(evidence.studentId, studentId), eq(evidence.type, "github")));
 
+      const newGhSkillIds = new Set<string>();
       const skillChanges: Array<{
         skillId: string;
         skillName: string;
@@ -91,6 +99,7 @@ export async function POST(req: Request) {
       for (const sig of gh.signals) {
         const skill = SKILL_BY_ID.get(sig.skillId);
         if (!skill) continue;
+        newGhSkillIds.add(sig.skillId);
 
         const [prev] = await tx
           .select()
@@ -124,6 +133,37 @@ export async function POST(req: Request) {
 
         skillChanges.push({
           skillId: sig.skillId,
+          skillName: skill.name,
+          beforeState: prev?.state ?? "missing",
+          afterState: updated.state,
+          confidence: updated.confidence,
+        });
+      }
+
+      // Recompute any skills that previously had GitHub evidence but are no longer present
+      for (const removedSkillId of prevGhSkillIds) {
+        if (newGhSkillIds.has(removedSkillId)) continue;
+        const skill = SKILL_BY_ID.get(removedSkillId);
+        if (!skill) continue;
+
+        const [prev] = await tx
+          .select()
+          .from(studentSkills)
+          .where(and(eq(studentSkills.studentId, studentId), eq(studentSkills.skillId, removedSkillId)))
+          .limit(1);
+
+        const updated = await recomputeSkillState({
+          tx,
+          tenantId: session.tenantId,
+          studentId,
+          skillId: removedSkillId,
+          actorType: "agent",
+          actorId: "ingestion-agent",
+          source: "github",
+        });
+
+        skillChanges.push({
+          skillId: removedSkillId,
           skillName: skill.name,
           beforeState: prev?.state ?? "missing",
           afterState: updated.state,

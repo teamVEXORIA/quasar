@@ -140,21 +140,23 @@ export async function POST(req: Request) {
             .where(eq(students.id, studentId));
         }
 
-        if (purpose === "github_reading") {
+        if (purpose === "github_reading" || purpose === "leetcode_reading") {
+          const isGithub = purpose === "github_reading";
           await tx
             .update(students)
-            .set({ githubUsername: null, updatedAt: now })
+            .set(isGithub ? { githubUsername: null, updatedAt: now } : { leetcodeUsername: null, updatedAt: now })
             .where(eq(students.id, studentId));
 
-          const ghEvidence = await tx
+          const evType = isGithub ? "github" : "leetcode";
+          const sourceEvidence = await tx
             .select()
             .from(evidence)
-            .where(and(eq(evidence.studentId, studentId), eq(evidence.type, "github")));
+            .where(and(eq(evidence.studentId, studentId), eq(evidence.type, evType)));
 
           const keepSet = new Set(body.keepEvidenceIds ?? []);
-          const toDeleteIds = ghEvidence.filter((e) => !keepSet.has(e.id)).map((e) => e.id);
-          const toKeepIds = ghEvidence.filter((e) => keepSet.has(e.id)).map((e) => e.id);
-          const affectedSkillIds = Array.from(new Set(ghEvidence.map((e) => e.skillId)));
+          const toDeleteIds = sourceEvidence.filter((e) => !keepSet.has(e.id)).map((e) => e.id);
+          const toKeepIds = sourceEvidence.filter((e) => keepSet.has(e.id)).map((e) => e.id);
+          const affectedSkillIds = Array.from(new Set(sourceEvidence.map((e) => e.skillId)));
 
           if (toKeepIds.length > 0) {
             await tx
@@ -189,7 +191,9 @@ export async function POST(req: Request) {
           action: "consent_withdrawn",
           subjectType: "consent",
           subjectId: `${studentId}:${purpose}`,
-          purpose: (purpose === "github_reading" ? "github_reading" : "consent_management") as AuditPurpose,
+          purpose: (purpose === "github_reading" || purpose === "leetcode_reading"
+            ? purpose
+            : "consent_management") as AuditPurpose,
           payload: {
             purpose,
             keptEvidenceCount: body.keepEvidenceIds?.length ?? 0,

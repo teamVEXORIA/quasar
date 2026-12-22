@@ -17,6 +17,7 @@ const STUDENT_NAV: NavItem[] = [
   { label: "My proof", href: "/student/proof" },
   { label: "Evidence", href: "/student/evidence" },
   { label: "Companies", href: "/student/companies" },
+  { label: "Mock Drive", href: "/student/mock-drive" },
   { label: "Privacy", href: "/student/privacy" },
 ];
 
@@ -156,15 +157,15 @@ export function WorkspaceShell({
       {/* Mobile & Tablet bottom strip */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DDD6C7] px-2 py-2 flex items-center justify-around shadow-lg"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DDD6C7] px-2 py-2 flex items-center gap-1 overflow-x-auto justify-start sm:justify-around shadow-lg"
       >
-        {navItems.slice(0, 5).map((item) => {
+        {navItems.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`min-h-[44px] px-2 flex items-center text-[14px] font-semibold ${
+              className={`min-h-[44px] px-3 shrink-0 flex items-center text-[14px] font-semibold whitespace-nowrap ${
                 active
                   ? "text-[#C27824] border-b-2 border-[#C27824]"
                   : "text-[#5C6860]"

@@ -83,6 +83,10 @@ export async function POST(req: Request) {
       const seed = `${session.studentId}:${skill.id}:attempt-${attemptNumber}`;
       const chosen = seededShuffle(bank, seed).slice(0, 10);
 
+      if (chosen.length === 0) {
+        return { noQuestions: true } as const;
+      }
+
       const attemptId = crypto.randomUUID();
       await tx.insert(attempts).values({
         id: attemptId,
@@ -121,6 +125,12 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: `Retake opens in ${result.cooldownDays} day(s). Practice the missed topics first.` },
         { status: 429 }
+      );
+    }
+    if ("noQuestions" in result) {
+      return NextResponse.json(
+        { error: `No questions are currently available for ${skill.name}.` },
+        { status: 400 }
       );
     }
 

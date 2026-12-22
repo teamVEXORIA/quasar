@@ -115,14 +115,25 @@ export async function POST(req: Request) {
 
       return NextResponse.json({ ok: true, id, status: "pending" });
     } else {
-      // Mentor (or demo officer/mentor) attests in one tap
+      // Only mentors or T&P officers/admins may attest evidence
+      const allowedApproverRoles = new Set(["mentor", "officer", "college_admin", "university_admin"]);
+      if (!allowedApproverRoles.has(session.role)) {
+        return NextResponse.json(
+          { error: "Only a faculty mentor or T&P officer can approve attestations." },
+          { status: 403 }
+        );
+      }
+
       const updated = await withTenant(session.tenantId, session.role, async (tx) => {
         const [ev] = await tx
           .select()
           .from(evidence)
           .where(eq(evidence.id, body.evidenceId))
           .limit(1);
-        if (!ev) throw new Error("Attestation request not found.");
+        if (!ev) return { errorStatus: 404 as const, errorMessage: "Attestation request not found." };
+        if (ev.type !== "mentor" || ev.mentorStatus !== "pending") {
+          return { errorStatus: 409 as const, errorMessage: "Attestation request is no longer pending." };
+        }
 
         await tx
           .update(evidence)
@@ -148,6 +159,10 @@ export async function POST(req: Request) {
           source: "mentor",
         });
       });
+
+      if ("errorStatus" in updated) {
+        return NextResponse.json({ error: updated.errorMessage }, { status: updated.errorStatus });
+      }
 
       return NextResponse.json({ ok: true, result: updated });
     }
