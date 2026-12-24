@@ -14,7 +14,13 @@ export interface SessionPayload {
 }
 
 function getSecret(): string {
-  return process.env.SESSION_SECRET ?? "provena-local-demo-hmac-key-2026";
+  if (process.env.SESSION_SECRET) {
+    return process.env.SESSION_SECRET;
+  }
+  if (process.env.NODE_ENV === "production" && process.env.DEMO_MODE === "false") {
+    throw new Error("SESSION_SECRET environment variable must be set when DEMO_MODE=false.");
+  }
+  return "provena-local-demo-hmac-key-2026";
 }
 
 export function hashPassword(password: string): string {

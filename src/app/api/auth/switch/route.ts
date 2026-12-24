@@ -5,6 +5,7 @@ import { getSystemDb, withTenant } from "@/lib/db/client";
 import { students, users } from "@/lib/db/schema";
 import { ensureSeeded, SEED_IDS } from "@/lib/db/seed/data";
 import { setSessionCookie } from "@/lib/auth/session";
+import { isDemoModeEnabled } from "@/lib/auth/guards";
 import { appendAuditLog } from "@/lib/audit/logger";
 
 const SwitchSchema = z.object({
@@ -12,6 +13,13 @@ const SwitchSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  if (!isDemoModeEnabled()) {
+    return NextResponse.json(
+      { error: "Demo role switching is disabled." },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = SwitchSchema.parse(await req.json());
     await ensureSeeded();

@@ -38,10 +38,17 @@ export interface RoleDetailPayload {
     windowEndIso: string;
   } | null;
   eligibility: {
+    id: string;
     eligible: boolean;
     ruleVersion: number;
     passed: string[];
     failed: string[];
+    appeal: {
+      id: string;
+      status: string;
+      message: string;
+      officerNote: string | null;
+    } | null;
   } | null;
   gap: RoleGapAnalysis;
   initialRoadmap: {
@@ -80,8 +87,46 @@ export function RoleDetailClient({ data }: { data: RoleDetailPayload }) {
   const [generating, setGenerating] = useState(false);
   const [updatingStepId, setUpdatingStepId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [appealState, setAppealState] = useState(data.eligibility?.appeal ?? null);
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [appealMessage, setAppealMessage] = useState("");
+  const [appealBusy, setAppealBusy] = useState(false);
+  const [appealFeedback, setAppealFeedback] = useState<string | null>(null);
 
   const { role, drive, gap, eligibility } = data;
+
+  async function handleFileAppeal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!eligibility) return;
+    setError(null);
+    setAppealFeedback(null);
+    setAppealBusy(true);
+    try {
+      const res = await fetch("/api/student/appeals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decisionId: eligibility.id, message: appealMessage }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error ?? "Could not file appeal.");
+      } else {
+        setAppealState({
+          id: json.appealId,
+          status: "pending",
+          message: appealMessage,
+          officerNote: null,
+        });
+        setAppealOpen(false);
+        setAppealMessage("");
+        setAppealFeedback("Appeal sent to the T&P Officer Approval Tray.");
+      }
+    } catch {
+      setError("Network error while filing appeal.");
+    } finally {
+      setAppealBusy(false);
+    }
+  }
 
   async function handleGenerateRoadmap() {
     setError(null);
@@ -218,7 +263,7 @@ export function RoleDetailClient({ data }: { data: RoleDetailPayload }) {
               <LedgerLine label="Must-haves verified" value={`${gap.mustMet} / ${gap.mustTotal}`} highlight={gap.mustMet === gap.mustTotal ? "leaf" : "default"} />
               <LedgerLine label="Recruiter contact" value={role.contactName} />
               {eligibility && (
-                <div className="pt-2">
+                <div className="pt-2 space-y-2.5">
                   <div
                     className={`rounded-xl px-3.5 py-2.5 border text-[14px] font-semibold flex items-start gap-2 ${
                       eligibility.eligible
@@ -237,6 +282,52 @@ export function RoleDetailClient({ data }: { data: RoleDetailPayload }) {
                         : `Not eligible (Rule v${eligibility.ruleVersion}): ${eligibility.failed[0] ?? "See criteria"}`}
                     </span>
                   </div>
+
+                  {!eligibility.eligible && !appealState && (
+                    <button
+                      type="button"
+                      onClick={() => setAppealOpen((prev) => !prev)}
+                      className="btn-outline w-full text-[14px]"
+                    >
+                      {appealOpen ? "Cancel appeal" : "File eligibility appeal"}
+                    </button>
+                  )}
+
+                  {appealOpen && (
+                    <form onSubmit={handleFileAppeal} className="space-y-2">
+                      <textarea
+                        value={appealMessage}
+                        onChange={(e) => setAppealMessage(e.target.value)}
+                        rows={3}
+                        required
+                        minLength={10}
+                        placeholder="Share updated backlog clearance or supporting proof for the T&P officer..."
+                        className="w-full rounded-xl border border-[#DDD6C7] bg-white px-3 py-2 text-[14px]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={appealBusy}
+                        className="btn-emerald w-full disabled:opacity-60"
+                      >
+                        {appealBusy ? "Submitting..." : "Submit appeal to officer"}
+                      </button>
+                    </form>
+                  )}
+
+                  {appealState && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[14px] text-[#15201A]">
+                      <p className="font-semibold text-[#C27824] capitalize">
+                        Appeal {appealState.status}
+                      </p>
+                      {appealState.officerNote && (
+                        <p className="mt-0.5 text-[#5C6860]">{appealState.officerNote}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {appealFeedback && (
+                    <p className="text-[14px] font-semibold text-emerald-700">{appealFeedback}</p>
+                  )}
                 </div>
               )}
             </div>

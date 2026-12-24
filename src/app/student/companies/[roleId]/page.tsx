@@ -3,6 +3,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { requireWorkspaceSession } from "@/lib/auth/current-user";
 import { withTenant } from "@/lib/db/client";
 import {
+  appeals,
   companies,
   drives,
   eligibilityDecisions,
@@ -99,12 +100,32 @@ export default async function StudentRoleDetailPage({
               )
             )
             .limit(1);
-          if (dec) {
+          if (dec && dec.status === "approved") {
+            const [existingAppeal] = await tx
+              .select()
+              .from(appeals)
+              .where(
+                and(
+                  eq(appeals.decisionId, dec.id),
+                  eq(appeals.studentId, session.studentId)
+                )
+              )
+              .limit(1);
+
             eligibility = {
+              id: dec.id,
               eligible: dec.eligible,
               ruleVersion: dec.ruleVersion,
               passed: dec.passed,
               failed: dec.failed,
+              appeal: existingAppeal
+                ? {
+                    id: existingAppeal.id,
+                    status: existingAppeal.status,
+                    message: existingAppeal.message,
+                    officerNote: existingAppeal.officerNote,
+                  }
+                : null,
             };
           }
         }

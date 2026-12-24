@@ -13,8 +13,8 @@
 - [x] 3-Round Mock Drive (Aptitude, JS Web Worker Machine Test, Rubric Interview) + Printed Scorecard
 
 ## Phase 3: Officer Workflow & Recruiter Flow (M3)
-- [ ] Sentence Rule Builder, Eligibility Agent, Approval Tray (`Approve / Reject / Edit` loop)
-- [ ] Drives workflow, My Drives + Appeals, Recruiter Access, Search, Shortlist release
+- [x] Sentence Rule Builder, Eligibility Agent, Approval Tray (`Approve / Reject / Edit` loop)
+- [x] Drives workflow, My Drives + Appeals, Recruiter Access, Search, Shortlist release
 
 ## Phase 4: Intelligence, Scheduling & Trust Governance (M4)
 - [ ] Officer Desk metrics, Cohort Terrain Mosaic, Industry Watch, Sigmoid Forecast
