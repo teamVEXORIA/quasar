@@ -7,6 +7,7 @@ import { OFFICER_ROLES, requireRole } from "@/lib/auth/guards";
 import { withTenant } from "@/lib/db/client";
 import {
   agentActions,
+  applications,
   approvals,
   companies,
   drives,
@@ -19,7 +20,7 @@ import { appendAuditLog } from "@/lib/audit/logger";
 
 const FairnessSchema = z.object({
   driveId: z.string().uuid(),
-  stage: z.enum(["eligible", "shortlisted"]).default("eligible"),
+  stage: z.enum(["eligible", "shortlisted", "offered"]).default("eligible"),
   groupKind: z.enum(["gender", "category", "branch"]).default("gender"),
 });
 
@@ -44,31 +45,58 @@ export async function POST(req: Request) {
         return { errorStatus: 404 as const, errorMessage: "Drive not found." };
       }
 
-      const rows = await tx
-        .select({
-          eligible: eligibilityDecisions.eligible,
-          gender: students.gender,
-          category: students.category,
-          branch: students.branch,
-        })
-        .from(eligibilityDecisions)
-        .innerJoin(students, eq(eligibilityDecisions.studentId, students.id))
-        .where(
-          and(
-            eq(eligibilityDecisions.driveId, body.driveId),
-            eq(eligibilityDecisions.status, "approved")
-          )
-        );
-
-      const records = rows.map((r) => ({
-        group:
-          body.groupKind === "gender"
-            ? r.gender
-            : body.groupKind === "category"
-              ? r.category
-              : r.branch,
-        passed: r.eligible,
-      }));
+      const records =
+        body.stage === "eligible"
+          ? (
+              await tx
+                .select({
+                  eligible: eligibilityDecisions.eligible,
+                  gender: students.gender,
+                  category: students.category,
+                  branch: students.branch,
+                })
+                .from(eligibilityDecisions)
+                .innerJoin(students, eq(eligibilityDecisions.studentId, students.id))
+                .where(
+                  and(
+                    eq(eligibilityDecisions.driveId, body.driveId),
+                    eq(eligibilityDecisions.status, "approved")
+                  )
+                )
+            ).map((r) => ({
+              group:
+                body.groupKind === "gender"
+                  ? r.gender
+                  : body.groupKind === "category"
+                    ? r.category
+                    : r.branch,
+              passed: r.eligible,
+            }))
+          : (
+              await tx
+                .select({
+                  stage: applications.stage,
+                  gender: students.gender,
+                  category: students.category,
+                  branch: students.branch,
+                })
+                .from(applications)
+                .innerJoin(students, eq(applications.studentId, students.id))
+                .where(eq(applications.driveId, body.driveId))
+            ).map((r) => ({
+              group:
+                body.groupKind === "gender"
+                  ? r.gender
+                  : body.groupKind === "category"
+                    ? r.category
+                    : r.branch,
+              passed:
+                body.stage === "offered"
+                  ? r.stage === "offered"
+                  : r.stage === "shortlisted" ||
+                    r.stage === "interviewed" ||
+                    r.stage === "offered",
+            }));
 
       const report = computeFairnessCheck({
         groupKind: body.groupKind,

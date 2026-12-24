@@ -9,9 +9,11 @@ export interface TerrainTile {
 
 export function TerrainMosaic({
   tiles,
+  selectedSkillId,
   onSelectSkill,
 }: {
   tiles: TerrainTile[];
+  selectedSkillId?: string | null;
   onSelectSkill?: (tile: TerrainTile) => void;
 }) {
   const width = 680;
@@ -67,8 +69,8 @@ export function TerrainMosaic({
               height={t.h}
               rx={10}
               fill={colors.bg}
-              stroke={colors.stroke}
-              strokeWidth="1.5"
+              stroke={selectedSkillId === t.skillId ? "#C27824" : colors.stroke}
+              strokeWidth={selectedSkillId === t.skillId ? "3" : "1.5"}
             />
             <text x={t.x + 12} y={t.y + 26} fill={colors.fg} fontSize="14" fontWeight="700">
               {t.skillName}

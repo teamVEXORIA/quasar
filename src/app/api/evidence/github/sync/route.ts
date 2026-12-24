@@ -219,6 +219,7 @@ export async function POST(req: Request) {
       reposFound: gh.reposFound,
       languagesDetected: gh.languagesDetected,
       frameworksDetected: gh.frameworksDetected,
+      rateLimitRemaining: gh.rateLimitRemaining,
       changes,
     });
   } catch (err) {

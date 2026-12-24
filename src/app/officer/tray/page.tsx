@@ -6,13 +6,30 @@ import { ApprovalTrayClient, type TrayRecord } from "./ApprovalTrayClient";
 
 export const dynamic = "force-dynamic";
 
+function formatTrayValue(value: unknown): string {
+  const str = String(value);
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) {
+    const dt = new Date(str);
+    if (!Number.isNaN(dt.getTime())) {
+      return dt.toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    }
+  }
+  return str;
+}
+
 function toLines(obj: Record<string, unknown>): Array<{ label: string; value: string }> {
   return Object.entries(obj)
     .filter(([, v]) => v !== null && v !== undefined && typeof v !== "object")
     .slice(0, 6)
     .map(([k, v]) => ({
       label: k.replace(/([A-Z])/g, " $1").replace(/_/g, " ").trim(),
-      value: String(v),
+      value: formatTrayValue(v),
     }));
 }
 

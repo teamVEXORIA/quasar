@@ -34,7 +34,6 @@ export function RoleSwitcher({
               ? "/officer/desk"
               : "/recruiter/search";
         router.push(dest);
-        router.refresh();
       }
     } finally {
       setSwitching(null);

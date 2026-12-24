@@ -173,7 +173,7 @@ export function ApprovalTrayClient({
           <ClipboardCheck className="w-8 h-8 text-[#1E4D3B] mx-auto" />
           <h2 className="text-[22px] font-extrabold text-[#15201A]">Tray is clear</h2>
           <p className="text-[15px] text-[#5C6860] max-w-md mx-auto">
-            No pending eligibility batches, shortlist releases, or student appeals right now.
+            No pending eligibility batches, shortlist releases, appeals, scheduling slots, fairness reviews, or at-risk support flags right now.
           </p>
           <div className="pt-2">
             <Link href="/officer/rules" className="btn-emerald">
