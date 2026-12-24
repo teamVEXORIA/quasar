@@ -26,15 +26,40 @@ export async function POST(req: Request) {
     const body = SyncSchema.parse(await req.json());
     const gh = await syncGitHubProfile(body.username);
 
+    if (gh.status !== "accessible") {
+      const httpStatus =
+        gh.status === "invalid_input"
+          ? 400
+          : gh.status === "not_found"
+            ? 404
+            : gh.status === "rate_limited"
+              ? 429
+              : 502;
+      return NextResponse.json(
+        {
+          ok: false,
+          status: gh.status,
+          error: gh.note ?? "Could not access this GitHub profile.",
+          username: gh.username,
+          rateLimitRemaining: gh.rateLimitRemaining,
+        },
+        { status: httpStatus }
+      );
+    }
+
     if (body.previewOnly) {
       return NextResponse.json({
         preview: true,
+        status: gh.status,
         username: gh.username,
+        profileUrl: gh.profileUrl,
         usedFixture: gh.usedFixture,
         note: gh.note,
+        publicRepos: gh.publicRepos,
         reposFound: gh.reposFound,
         languagesDetected: gh.languagesDetected,
         frameworksDetected: gh.frameworksDetected,
+        rateLimitRemaining: gh.rateLimitRemaining,
         willRead: [
           "Public repository names and non-fork languages",
           "Commit activity dates over the last 12 months",

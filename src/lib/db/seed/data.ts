@@ -402,8 +402,8 @@ export async function runSeed(force = false): Promise<{ seeded: boolean; message
 
   // 6. Hydrate Named Students' GitHub + LeetCode + Rahul's specific demo story!
   for (const st of seededStudents) {
-    const ghRes = await syncGitHubProfile(st.gh);
-    const lcRes = await syncLeetCodeProfile(st.lc);
+    const ghRes = await syncGitHubProfile(st.gh, "fixture");
+    const lcRes = await syncLeetCodeProfile(st.lc, "fixture");
     const touchedSkills = new Set<string>();
 
     for (const sig of ghRes.signals) {

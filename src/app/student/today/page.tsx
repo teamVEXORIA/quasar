@@ -50,7 +50,12 @@ export default async function StudentTodayPage() {
     const decisions = await tx
       .select()
       .from(eligibilityDecisions)
-      .where(eq(eligibilityDecisions.studentId, session.studentId!));
+      .where(
+        and(
+          eq(eligibilityDecisions.studentId, session.studentId!),
+          eq(eligibilityDecisions.status, "approved")
+        )
+      );
 
     const firstDrive = upcomingDrives[0];
     const firstRoleSkills = firstDrive
@@ -90,7 +95,6 @@ export default async function StudentTodayPage() {
 
   const skillStateMap = new Map(data.mySkills.map((s) => [s.skillId, s]));
   const verifiedSkills = data.mySkills.filter((s) => s.state === "verified");
-  const sqlSkill = skillStateMap.get("sql");
 
   const firstRoleNeeds = data.firstRoleSkills.length;
   const firstRoleMatched = data.firstRoleSkills.filter((rs) => {
@@ -98,22 +102,38 @@ export default async function StudentTodayPage() {
     return st === "verified" || st === "evidence_linked";
   }).length;
 
-  const nextAction =
-    sqlSkill && sqlSkill.state !== "verified"
-      ? {
-          title: "Take the 10-question SQL test",
-          detail: "SQL is currently Claimed. Scoring 70% or higher stamps it Verified immediately.",
-          cta: "Start SQL test",
-          href: "/student/tests/sql",
-          note: "Your SQL needs one more proof before Infosys visits.",
-        }
-      : {
-          title: "Explore companies that fit your verified proof",
-          detail: "Compare your verified skills against upcoming campus drives and build a dated roadmap.",
-          cta: "View target companies",
-          href: "/student/companies",
-          note: "Every roadmap step produces new verifiable evidence.",
-        };
+  // Dynamically pick the highest-priority unverified skill for the student's next drive
+  const priorityOrder = { must: 0, should: 1, nice: 2 } as const;
+  const topGapSkill = [...data.firstRoleSkills]
+    .sort((a, b) => {
+      const pa = priorityOrder[a.importance as keyof typeof priorityOrder] ?? 2;
+      const pb = priorityOrder[b.importance as keyof typeof priorityOrder] ?? 2;
+      return pa - pb;
+    })
+    .find((rs) => skillStateMap.get(rs.skillId)?.state !== "verified");
+
+  const topGapDef = topGapSkill ? SKILL_BY_ID.get(topGapSkill.skillId) : undefined;
+  const topGapRow = topGapSkill ? skillStateMap.get(topGapSkill.skillId) : undefined;
+  const isTopGapTestable = topGapDef?.kind === "theoretical" || topGapDef?.kind === "both";
+  const nextDriveName = data.firstDrive?.companyName ?? "your next campus drive";
+
+  const nextAction = topGapDef
+    ? {
+        title: isTopGapTestable
+          ? `Take the 10-question ${topGapDef.name} test`
+          : `Add verified proof for ${topGapDef.name}`,
+        detail: `${topGapDef.name} is currently ${topGapRow?.state ?? "missing"} and is a ${topGapSkill?.importance ?? "required"} skill for ${nextDriveName}.`,
+        cta: isTopGapTestable ? `Start ${topGapDef.name} test` : "Link evidence",
+        href: isTopGapTestable ? `/student/tests/${topGapDef.id}` : "/student/evidence",
+        note: `Verifying ${topGapDef.name} improves your match before ${nextDriveName} visits.`,
+      }
+    : {
+        title: "Explore companies that fit your verified proof",
+        detail: "Compare your verified skills against upcoming campus drives and build a dated roadmap.",
+        cta: "View target companies",
+        href: "/student/companies",
+        note: "Every roadmap step produces new verifiable evidence.",
+      };
 
   const groupStrip = SKILL_GROUPS.map((group) => {
     const inGroup = data.mySkills.filter((row) => SKILL_BY_ID.get(row.skillId)?.group === group);

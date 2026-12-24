@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { ProvenaDb } from "@/lib/db/client";
-import { evidence, studentSkills } from "@/lib/db/schema";
+import { evidence, roadmaps, roadmapSteps, studentSkills } from "@/lib/db/schema";
 import { appendAuditLog } from "@/lib/audit/logger";
 import { computeSkillState, type EvidenceInput, type EvidenceStrength, type EvidenceType } from "./engine";
 import { buildSkillExplanation } from "./explain";
@@ -80,6 +80,26 @@ export async function recomputeSkillState(params: {
       hiddenFromRecruiters: false,
       source: params.source ?? "engine",
     });
+  }
+
+  // Auto-complete active roadmap steps for this skill when it becomes Verified
+  if (computed.state === "verified") {
+    const activeMaps = await tx
+      .select({ id: roadmaps.id })
+      .from(roadmaps)
+      .where(and(eq(roadmaps.studentId, studentId), isNull(roadmaps.supersededBy)));
+    if (activeMaps.length > 0) {
+      await tx
+        .update(roadmapSteps)
+        .set({ status: "completed", updatedAt: new Date() })
+        .where(
+          and(
+            inArray(roadmapSteps.roadmapId, activeMaps.map((m) => m.id)),
+            eq(roadmapSteps.skillId, skillId),
+            ne(roadmapSteps.status, "completed")
+          )
+        );
+    }
   }
 
   await appendAuditLog({

@@ -25,6 +25,26 @@ export async function POST(req: Request) {
     const body = LeetCodeSchema.parse(await req.json());
     const lc = await syncLeetCodeProfile(body.username);
 
+    if (lc.status !== "accessible") {
+      const httpStatus =
+        lc.status === "invalid_input"
+          ? 400
+          : lc.status === "not_found"
+            ? 404
+            : lc.status === "rate_limited"
+              ? 429
+              : 502;
+      return NextResponse.json(
+        {
+          ok: false,
+          status: lc.status,
+          error: lc.note ?? "Could not access this LeetCode profile.",
+          username: lc.username,
+        },
+        { status: httpStatus }
+      );
+    }
+
     const changes = await withTenant(session.tenantId, session.role, async (tx) => {
       const studentId = session.studentId!;
       const now = new Date();

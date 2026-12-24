@@ -7,6 +7,7 @@ import { evidence } from "@/lib/db/schema";
 import { PROOF_CONFIG } from "@/lib/proof/config";
 import { SKILL_BY_ID } from "@/lib/proof/taxonomy";
 import { recomputeSkillState } from "@/lib/proof/recompute";
+import { checkPublicLinkReachability } from "@/lib/adapters/link-check";
 
 const CertificateSchema = z.object({
   skillId: z.string(),
@@ -29,13 +30,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unknown skill." }, { status: 400 });
     }
 
-    const hasVerifiableLink = Boolean(body.sourceUrl?.trim() || body.credentialId?.trim());
+    const trimmedUrl = body.sourceUrl?.trim() || "";
+    const trimmedCredentialId = body.credentialId?.trim() || "";
+    let linkCheck = null;
+
+    if (trimmedUrl) {
+      linkCheck = await checkPublicLinkReachability(trimmedUrl, 5000);
+    }
+
+    const hasReachableLink = Boolean(linkCheck?.reachable);
+    const hasVerifiableCredentialId = Boolean(trimmedCredentialId);
     let strength: "strong" | "weak" = "weak";
     let baseConfidence: number = PROOF_CONFIG.otherEvidence.competitionLabInternship;
 
     if (body.kind === "certificate") {
-      strength = hasVerifiableLink ? "strong" : "weak";
-      baseConfidence = hasVerifiableLink
+      const verifiedRef = hasReachableLink || hasVerifiableCredentialId;
+      strength = verifiedRef ? "strong" : "weak";
+      baseConfidence = verifiedRef
         ? PROOF_CONFIG.certificate.withUrlConfidence
         : PROOF_CONFIG.certificate.withoutUrlConfidence;
     }
@@ -47,14 +58,17 @@ export async function POST(req: Request) {
         studentId: session.studentId!,
         skillId: body.skillId,
         type: body.kind,
-        sourceUrl: body.sourceUrl?.trim() || null,
+        sourceUrl: trimmedUrl || null,
         capturedAt: new Date(),
         strength,
         baseConfidence,
         summary: {
           title: body.title.trim(),
           issuer: body.issuer.trim(),
-          credentialId: body.credentialId?.trim() || null,
+          credentialId: trimmedCredentialId || null,
+          linkStatus: linkCheck?.status ?? (trimmedUrl ? "unchecked" : "none"),
+          linkHttpStatus: linkCheck?.httpStatus ?? null,
+          linkReason: linkCheck?.reason ?? null,
         },
       });
 
@@ -69,7 +83,7 @@ export async function POST(req: Request) {
       });
     });
 
-    return NextResponse.json({ ok: true, result: updated });
+    return NextResponse.json({ ok: true, result: updated, linkCheck });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Could not add evidence" },
