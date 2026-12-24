@@ -15,9 +15,15 @@ import {
   studentSkills,
 } from "@/lib/db/schema";
 import { SKILL_BY_ID, SKILL_GROUPS } from "@/lib/proof/taxonomy";
-import { LedgerLine } from "@/components/LedgerLine";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { AnimatedNumber, ProgressBar } from "@/components/MotionPrimitives";
+import {
+  CompanySkillRadar,
+  DriveFitComparisonChart,
+  ProofBreakdownDonut,
+  type DriveFitBarItem,
+  type RadarSkillDatum,
+} from "@/components/StudentCharts";
 
 export const dynamic = "force-dynamic";
 
@@ -59,8 +65,9 @@ export default async function StudentTodayPage() {
       );
 
     const firstDrive = upcomingDrives[0];
+    const allRoleSkills = await tx.select().from(roleSkills);
     const firstRoleSkills = firstDrive
-      ? await tx.select().from(roleSkills).where(eq(roleSkills.roleId, firstDrive.roleId))
+      ? allRoleSkills.filter((rs) => rs.roleId === firstDrive.roleId)
       : [];
 
     const [latestRoadmap] = await tx
@@ -91,7 +98,7 @@ export default async function StudentTodayPage() {
         )[0] ?? null
       : null;
 
-    return { mySkills, upcomingDrives, decisions, firstDrive, firstRoleSkills, latestRoadmap, nextRoadmapStep };
+    return { mySkills, upcomingDrives, decisions, firstDrive, allRoleSkills, firstRoleSkills, latestRoadmap, nextRoadmapStep };
   });
 
   const skillStateMap = new Map(data.mySkills.map((s) => [s.skillId, s]));
@@ -143,6 +150,62 @@ export default async function StudentTodayPage() {
   }).filter((g) => g.total > 0);
 
   const decisionByDrive = new Map(data.decisions.map((d) => [d.driveId, d]));
+
+  const targetByLevel = { basic: 0.45, working: 0.7, strong: 0.85 } as const;
+  const radarData: RadarSkillDatum[] = [...data.firstRoleSkills]
+    .sort((a, b) => {
+      const pa = priorityOrder[a.importance as keyof typeof priorityOrder] ?? 2;
+      const pb = priorityOrder[b.importance as keyof typeof priorityOrder] ?? 2;
+      return pa - pb;
+    })
+    .slice(0, 7)
+    .map((rs) => {
+      const def = SKILL_BY_ID.get(rs.skillId);
+      const row = skillStateMap.get(rs.skillId);
+      const lvl = (rs.level === "basic" || rs.level === "strong" ? rs.level : "working") as keyof typeof targetByLevel;
+      const imp = (rs.importance === "must" || rs.importance === "nice" ? rs.importance : "should") as "must" | "should" | "nice";
+      return {
+        skillId: rs.skillId,
+        label: def?.name ?? rs.skillId,
+        studentScore: row ? row.confidence : 0,
+        targetScore: targetByLevel[lvl],
+        state: row?.state ?? "missing",
+        importance: imp,
+      };
+    });
+
+  const proofMixCounts = {
+    verified: data.mySkills.filter((s) => s.state === "verified").length,
+    evidenceLinked: data.mySkills.filter((s) => s.state === "evidence_linked").length,
+    observed: data.mySkills.filter((s) => s.state === "observed").length,
+    claimed: data.mySkills.filter((s) => s.state === "claimed").length,
+  };
+
+  const driveFitBars: DriveFitBarItem[] = data.upcomingDrives.map((drive) => {
+    const reqs = data.allRoleSkills.filter((rs) => rs.roleId === drive.roleId);
+    let matched = 0;
+    let partial = 0;
+    for (const rs of reqs) {
+      const st = skillStateMap.get(rs.skillId)?.state;
+      if (st === "verified") matched += 1;
+      else if (st === "evidence_linked" || st === "observed") partial += 1;
+    }
+    const dec = decisionByDrive.get(drive.driveId);
+    return {
+      driveId: drive.driveId,
+      roleId: drive.roleId,
+      companyName: drive.companyName,
+      dateLabel: new Date(drive.windowStart).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+      }),
+      matched,
+      partial,
+      missing: Math.max(0, reqs.length - matched - partial),
+      total: reqs.length,
+      eligible: dec ? dec.eligible : null,
+    };
+  });
 
   const quickStripSkills = ["python", "sql", "docker", "data-structures", "javascript"]
     .map((id) => {
@@ -243,7 +306,14 @@ export default async function StudentTodayPage() {
               </div>
             </div>
 
-            <div className="pt-2 space-y-3.5">
+            <div className="studio-card p-5">
+              <CompanySkillRadar
+                companyName={data.firstDrive?.companyName ?? "Target Role"}
+                data={radarData}
+              />
+            </div>
+
+            <div className="pt-1 space-y-3">
               <div className="flex items-center justify-between border-b border-[#E5E0D5] pb-2">
                 <h2 className="section-heading">Proof by group</h2>
                 <Link href="/student/proof" className="btn-text text-[14px] min-h-[32px]">
@@ -277,41 +347,16 @@ export default async function StudentTodayPage() {
             </div>
 
             <ScrollReveal direction="up" delay={50}>
-              <div className="pt-2 space-y-2">
-                <div className="flex items-center justify-between border-b border-[#E5E0D5] pb-2">
-                  <h2 className="section-heading">Campus drives</h2>
-                  <Link href="/student/companies" className="btn-text text-[14px] min-h-[32px]">
-                    Compare fit
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-                {data.upcomingDrives.map((drive) => {
-                  const dec = decisionByDrive.get(drive.driveId);
-                  const dateStr = new Date(drive.windowStart).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                  });
-                  const statusText = dec
-                    ? dec.eligible
-                      ? `Eligible · v${dec.ruleVersion}`
-                      : `Not eligible · ${dec.failed[0] ?? "See details"}`
-                    : drive.stage;
-
-                  return (
-                    <LedgerLine
-                      key={drive.driveId}
-                      label={`${dateStr} — ${drive.companyName}`}
-                      value={statusText}
-                      highlight={dec ? (dec.eligible ? "leaf" : "chilli") : "default"}
-                    />
-                  );
-                })}
-              </div>
+              <DriveFitComparisonChart drives={driveFitBars} />
             </ScrollReveal>
           </div>
 
-          {/* Right 4 Columns: Clean Action Card (No Black Blocks) */}
+          {/* Right 4 Columns: Proof Mix Donut + Clean Action Card */}
           <aside className="lg:col-span-4 space-y-4">
+            <div className="studio-card p-5">
+              <ProofBreakdownDonut counts={proofMixCounts} />
+            </div>
+
             <div className="rounded-2xl bg-[#FAF9F6] border border-[#E5E0D5] p-5 space-y-4">
               <span className="pill-ochre text-[12.5px] px-3 py-1">
                 Next step

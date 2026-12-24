@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { SkillRibbon } from "@/components/SkillRibbon";
 import { LedgerLine } from "@/components/LedgerLine";
+import { RoleSkillBulletChart } from "@/components/StudentCharts";
 import type { RoleGapAnalysis } from "@/lib/match/gap";
 
 export interface RoleDetailPayload {
@@ -352,13 +353,28 @@ export function RoleDetailClient({ data }: { data: RoleDetailPayload }) {
         </div>
       </section>
 
+      {/* Quantitative Bullet Chart comparing current confidence vs role targets */}
+      <RoleSkillBulletChart
+        roleTitle={role.title}
+        skills={[
+          ...gap.blocks.matched,
+          ...gap.blocks.partial,
+          ...gap.blocks.missing,
+        ].map((sk) => ({
+          skillId: sk.skillId,
+          skillName: sk.skillName,
+          importance: sk.importance,
+          studentConfidence: sk.confidence,
+          targetConfidence:
+            sk.level === "strong" ? 0.85 : sk.level === "basic" ? 0.45 : 0.7,
+          state: sk.state,
+        }))}
+      />
+
       {/* 4-Block Gap Analysis */}
       <section className="space-y-4">
         <div>
-          <h2 className="text-[22px] font-extrabold text-[#15201A]">4-Block Gap Analysis</h2>
-          <p className="text-[15px] text-[#5C6860]">
-            Every skill is grounded in stored proof—nothing is marked matched without verified evidence.
-          </p>
+          <h2 className="text-[20px] font-extrabold text-[#15201A]">Gap breakdown</h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

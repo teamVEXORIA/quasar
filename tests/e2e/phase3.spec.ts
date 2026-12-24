@@ -32,19 +32,22 @@ test.describe("Phase 3: Full 3-Role Marketplace Loop (Student <-> Officer <-> Re
       await expect(page.getByText(/Appeal pending/i)).toBeVisible();
     }
 
-    // 2. Recruiter (Ananya Nair) searches candidates — Rahul (unconsented) MUST NOT appear
+    // 2. Recruiter (Ananya Nair) selects a hiring role — Rahul (unconsented) MUST NOT appear
     await page.goto("/login");
     await page.getByRole("button", { name: /Ananya Nair/i }).click();
     await page.waitForURL("**/recruiter/search");
     await expect(page.getByRole("heading", { name: "Candidate search" })).toBeVisible();
+    await page.getByLabel("Select hiring role").selectOption({ index: 1 });
+    await expect(page.getByText(/Automated hiring funnel/i)).toBeVisible();
     await expect(page.getByText("Rahul Mehta")).toHaveCount(0);
 
     // Check Requirement page renders
     await page.goto("/recruiter/requirement");
     await expect(page.getByRole("heading", { name: "Role Requirements" })).toBeVisible();
 
-    // Return to Search, select first consented candidate, propose shortlist
+    // Return to Search, pick role, select first consented candidate, propose shortlist
     await page.goto("/recruiter/search");
+    await page.getByLabel("Select hiring role").selectOption({ index: 1 });
     await page.getByRole("button", { name: "Select" }).first().click();
     await page.getByRole("button", { name: /Propose shortlist \(1\)/i }).click();
     await expect(page.getByText(/Shortlist proposal/i)).toBeVisible();

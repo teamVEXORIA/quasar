@@ -92,6 +92,16 @@ export async function POST(req: Request) {
     const now = new Date();
 
     const res = await withTenant(session.tenantId, session.role, async (tx) => {
+      const [access] = await tx
+        .select()
+        .from(recruiterAccess)
+        .where(eq(recruiterAccess.userId, session.userId))
+        .limit(1);
+
+      if (!access || access.status !== "Approved") {
+        return { errorStatus: 403 as const, errorMessage: "Recruiter access is not approved." };
+      }
+
       const [app] = await tx
         .select()
         .from(applications)
@@ -100,6 +110,10 @@ export async function POST(req: Request) {
 
       if (!app) {
         return { errorStatus: 404 as const, errorMessage: "Application not found." };
+      }
+
+      if (!access.allowedDriveIds.includes(app.driveId)) {
+        return { errorStatus: 403 as const, errorMessage: "Access denied for this drive." };
       }
 
       if (!["shortlisted", "interviewed", "offered"].includes(app.stage)) {
