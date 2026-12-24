@@ -81,6 +81,17 @@ function summarizeEvidenceLabel(item: EvidenceInput): string {
   const s = item.summary ?? {};
   switch (item.type) {
     case "github": {
+      const repoFullName = typeof s.repoFullName === "string" ? s.repoFullName : undefined;
+      const bytes = typeof s.bytes === "number" ? s.bytes : undefined;
+      if (repoFullName) {
+        const sizeLabel =
+          bytes !== undefined
+            ? bytes >= 1024
+              ? ` (${(bytes / 1024).toFixed(1)} KB)`
+              : ` (${bytes} B)`
+            : "";
+        return `GitHub repo: ${repoFullName}${sizeLabel}`;
+      }
       const repos = typeof s.repoCount === "number" ? s.repoCount : undefined;
       return repos !== undefined
         ? `GitHub code in ${repos} ${repos === 1 ? "repository" : "repositories"}`

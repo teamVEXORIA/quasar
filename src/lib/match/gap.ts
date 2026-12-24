@@ -106,7 +106,7 @@ function getActionForSkill(
     if (kind === "theoretical" || kind === "both") {
       return { hint: `Retake the ${skillName} test to refresh proof`, href: `/student/tests/${skillId}` };
     }
-    return { hint: `Sync recent ${skillName} activity to refresh proof`, href: "/student/evidence#github" };
+    return { hint: `Sync recent ${skillName} activity to refresh proof`, href: `/student/evidence?skill=${skillId}#github` };
   }
   if (kind === "theoretical" || kind === "both") {
     return { hint: `Take the 10-question ${skillName} test`, href: `/student/tests/${skillId}` };
@@ -123,7 +123,7 @@ function getActionForSkill(
   ) {
     return { hint: `Sync LeetCode solves for ${skillName}`, href: "/student/evidence#leetcode" };
   }
-  return { hint: `Link a repository demonstrating ${skillName}`, href: "/student/evidence#github" };
+  return { hint: `Link a repository demonstrating ${skillName}`, href: `/student/evidence?skill=${skillId}#github` };
 }
 
 /**

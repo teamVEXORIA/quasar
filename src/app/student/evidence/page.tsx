@@ -7,7 +7,12 @@ import { EvidenceClient } from "./EvidenceClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function StudentEvidencePage() {
+export default async function StudentEvidencePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ skill?: string }>;
+}) {
+  const { skill } = await searchParams;
   const { session } = await requireWorkspaceSession();
   if (!session.studentId) {
     redirect("/login");
@@ -37,6 +42,7 @@ export default async function StudentEvidencePage() {
     <EvidenceClient
       initialGithub={data.student?.githubUsername ?? ""}
       initialLeetcode={data.student?.leetcodeUsername ?? ""}
+      initialSkillId={typeof skill === "string" ? skill : ""}
       mentors={data.mentors}
       pendingAttestations={data.pending.map((p) => ({
         id: p.id,

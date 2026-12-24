@@ -124,7 +124,7 @@ export default async function StudentTodayPage() {
           : `Add verified proof for ${topGapDef.name}`,
         detail: `${topGapDef.name} is currently ${topGapRow?.state ?? "missing"} and is a ${topGapSkill?.importance ?? "required"} skill for ${nextDriveName}.`,
         cta: isTopGapTestable ? `Start ${topGapDef.name} test` : "Link evidence",
-        href: isTopGapTestable ? `/student/tests/${topGapDef.id}` : "/student/evidence",
+        href: isTopGapTestable ? `/student/tests/${topGapDef.id}` : `/student/evidence?skill=${topGapDef.id}#github`,
         note: `Verifying ${topGapDef.name} improves your match before ${nextDriveName} visits.`,
       }
     : {

@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
 import { SKILL_TAXONOMY } from "@/lib/proof/taxonomy";
 import type { SkillState } from "@/lib/proof/engine";
+import type { GitHubClaimCheck } from "@/lib/adapters/github";
 import { Stamp } from "@/components/Stamp";
 import { LedgerLine } from "@/components/LedgerLine";
 import { ScrollReveal } from "@/components/ScrollReveal";
@@ -28,30 +29,52 @@ Projects: Campus Ledger API (FastAPI, Python), Hostel Mess Tracker (React, Expre
 export function EvidenceClient({
   initialGithub,
   initialLeetcode,
+  initialSkillId = "",
   mentors,
   pendingAttestations: initPending,
 }: {
   initialGithub: string;
   initialLeetcode: string;
+  initialSkillId?: string;
   mentors: MentorOption[];
   pendingAttestations: PendingMentorItem[];
 }) {
-  const [ghUser, setGhUser] = useState(initialGithub || "rahul-mehta-dev");
+  const [ghUser, setGhUser] = useState(initialGithub || "");
+  const [ghTargetSkill, setGhTargetSkill] = useState(initialSkillId);
+  const [ghError, setGhError] = useState<string | null>(null);
   const [ghPreview, setGhPreview] = useState<{
+    mode: "repo" | "profile";
+    username: string;
+    repoFullName?: string;
+    profileUrl?: string;
     reposFound: number;
+    commits12m?: number;
     languagesDetected: string[];
+    languageBreakdown?: Array<{ language: string; bytes: number; percent: number }>;
     frameworksDetected: string[];
+    rateLimitRemaining?: number;
+    claimCheck?: GitHubClaimCheck | null;
     willRead: string[];
   } | null>(null);
   const [ghResult, setGhResult] = useState<{
+    mode: "repo" | "profile";
+    username: string;
+    repoFullName?: string;
+    profileUrl?: string;
     reposFound: number;
+    commits12m?: number;
+    languageBreakdown?: Array<{ language: string; bytes: number; percent: number }>;
+    rateLimitRemaining?: number;
+    claimCheck?: GitHubClaimCheck | null;
     note?: string;
     changes: Array<{ skillId: string; skillName: string; beforeState: string; afterState: string; confidence: number }>;
   } | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
 
-  const [lcUser, setLcUser] = useState(initialLeetcode || "rahul_codes");
+  const [lcUser, setLcUser] = useState(initialLeetcode || "");
+  const [lcError, setLcError] = useState<string | null>(null);
   const [lcResult, setLcResult] = useState<{
+    username?: string;
     easySolved: number;
     mediumSolved: number;
     hardSolved: number;
@@ -84,42 +107,88 @@ export function EvidenceClient({
   const [resumeBusy, setResumeBusy] = useState(false);
 
   async function previewGithub() {
+    if (!ghUser.trim()) {
+      setGhError("Enter a GitHub username or repository URL.");
+      return;
+    }
     setGhBusy(true);
+    setGhError(null);
+    setGhPreview(null);
     try {
       const res = await fetch("/api/evidence/github/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: ghUser, previewOnly: true }),
+        body: JSON.stringify({
+          username: ghUser.trim(),
+          previewOnly: true,
+          targetSkillId: ghTargetSkill || undefined,
+        }),
       });
-      if (res.ok) setGhPreview(await res.json());
+      const data = await res.json();
+      if (res.ok) {
+        setGhPreview(data);
+      } else {
+        setGhError(data.error ?? "Could not inspect this GitHub link.");
+      }
+    } catch {
+      setGhError("Network error while reaching GitHub.");
     } finally {
       setGhBusy(false);
     }
   }
 
   async function syncGithub() {
+    if (!ghUser.trim()) {
+      setGhError("Enter a GitHub username or repository URL.");
+      return;
+    }
     setGhBusy(true);
+    setGhError(null);
+    setGhResult(null);
     try {
       const res = await fetch("/api/evidence/github/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: ghUser }),
+        body: JSON.stringify({
+          username: ghUser.trim(),
+          targetSkillId: ghTargetSkill || undefined,
+        }),
       });
-      if (res.ok) setGhResult(await res.json());
+      const data = await res.json();
+      if (res.ok) {
+        setGhResult(data);
+      } else {
+        setGhError(data.error ?? "GitHub sync failed.");
+      }
+    } catch {
+      setGhError("Network error while syncing GitHub.");
     } finally {
       setGhBusy(false);
     }
   }
 
   async function syncLeetCode() {
+    if (!lcUser.trim()) {
+      setLcError("Enter a LeetCode username or profile URL.");
+      return;
+    }
     setLcBusy(true);
+    setLcError(null);
+    setLcResult(null);
     try {
       const res = await fetch("/api/evidence/leetcode/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: lcUser }),
+        body: JSON.stringify({ username: lcUser.trim() }),
       });
-      if (res.ok) setLcResult(await res.json());
+      const data = await res.json();
+      if (res.ok) {
+        setLcResult(data);
+      } else {
+        setLcError(data.error ?? "Could not sync this LeetCode profile.");
+      }
+    } catch {
+      setLcError("Network error while syncing LeetCode.");
     } finally {
       setLcBusy(false);
     }
@@ -141,7 +210,12 @@ export function EvidenceClient({
     });
     const data = await res.json();
     if (res.ok) {
-      setCertMsg(`Saved. Skill state is now ${data.result.state} (${data.result.confidence.toFixed(2)}).`);
+      const linkNote = data.linkCheck
+        ? ` Link check: ${data.linkCheck.reason}.`
+        : "";
+      setCertMsg(
+        `Saved. Skill state is now ${data.result.state} (${data.result.confidence.toFixed(2)}).${linkNote}`
+      );
       setCertTitle("");
       setCertIssuer("");
       setCertUrl("");
@@ -219,14 +293,33 @@ export function EvidenceClient({
       <ScrollReveal direction="up">
         <section id="github" className="studio-desk p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 space-y-4">
-            <h2 className="section-heading">1. GitHub repositories (read-only)</h2>
+            <h2 className="section-heading">1. GitHub repository or profile (read-only)</h2>
+            <div className="flex flex-wrap gap-3 items-center">
+              <label htmlFor="gh-target-skill" className="text-[14px] font-semibold text-[#5C6860]">
+                Claim to verify:
+              </label>
+              <select
+                id="gh-target-skill"
+                aria-label="Skill claim to verify"
+                value={ghTargetSkill}
+                onChange={(e) => setGhTargetSkill(e.target.value)}
+                className="min-h-[42px] px-3 bg-white border border-[#DDE1EC] rounded-xl text-[14px] font-medium text-[#15201A]"
+              >
+                <option value="">General sync (all detected skills)</option>
+                {SKILL_TAXONOMY.filter((s) => s.kind === "practical" || s.kind === "both").map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="flex flex-wrap gap-3">
               <input
                 type="text"
-                aria-label="GitHub username"
+                aria-label="GitHub username or repository URL"
                 value={ghUser}
                 onChange={(e) => setGhUser(e.target.value)}
-                placeholder="rahul-mehta-dev"
+                placeholder="https://github.com/owner/repo or username"
                 className="min-h-[44px] flex-1 min-w-[200px] px-3.5 bg-white border border-[#DDE1EC] rounded-xl text-[15px]"
               />
               <button type="button" onClick={previewGithub} disabled={ghBusy} className="btn-outline">
@@ -237,42 +330,167 @@ export function EvidenceClient({
               </button>
             </div>
 
+            {ghError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-[14px] font-semibold text-rose-700 animate-archetype-fade">
+                {ghError}
+              </div>
+            )}
+
             {ghPreview && (
-              <div className="rounded-2xl bg-[#F6F4EE] border border-[#E5E0D5] p-4 space-y-2 animate-archetype-fade">
+              <div className="rounded-2xl bg-[#F6F4EE] border border-[#E5E0D5] p-4 space-y-2.5 animate-archetype-fade">
                 <p className="text-[15px] font-bold">
-                  Preview: {ghPreview.reposFound} non-fork repositories
+                  {ghPreview.mode === "repo" && ghPreview.repoFullName
+                    ? `Repository preview: ${ghPreview.repoFullName}`
+                    : `Profile preview: @${ghPreview.username} (${ghPreview.reposFound} non-fork repositories)`}
                 </p>
+                {ghPreview.languageBreakdown && ghPreview.languageBreakdown.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {ghPreview.languageBreakdown.map((l) => (
+                      <span
+                        key={l.language}
+                        className="font-mono-proof text-[13px] px-2.5 py-1 rounded-full bg-white border border-[#DDE1EC] text-[#15201A]"
+                      >
+                        {l.language} {l.percent}% ({(l.bytes / 1024).toFixed(1)} KB)
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <p className="text-[14px] text-[#5C6860]">
-                  Languages: {ghPreview.languagesDetected.join(", ") || "None"} · Frameworks:{" "}
-                  {ghPreview.frameworksDetected.join(", ") || "None"}
+                  {typeof ghPreview.commits12m === "number"
+                    ? `Commits (12m): ${ghPreview.commits12m} · `
+                    : ""}
+                  Frameworks: {ghPreview.frameworksDetected.join(", ") || "None"}
+                  {typeof ghPreview.rateLimitRemaining === "number"
+                    ? ` · API quota left: ${ghPreview.rateLimitRemaining}`
+                    : ""}
                 </p>
+                {ghPreview.claimCheck && (
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 text-[14px] font-semibold ${
+                      ghPreview.claimCheck.verdict === "verified"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        : ghPreview.claimCheck.verdict === "weak_evidence"
+                          ? "bg-amber-50 border-amber-200 text-[#92400E]"
+                          : "bg-rose-50 border-rose-200 text-rose-700"
+                    }`}
+                  >
+                    {ghPreview.claimCheck.verdict === "verified" ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
+                    ) : ghPreview.claimCheck.verdict === "weak_evidence" ? (
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#C27824]" />
+                    ) : (
+                      <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
+                    )}
+                    <span>
+                      {ghPreview.claimCheck.verdict === "rejected"
+                        ? `Claim rejected: ${ghPreview.claimCheck.message}`
+                        : ghPreview.claimCheck.verdict === "verified"
+                          ? `Claim supported: ${ghPreview.claimCheck.message}`
+                          : `Claim partial: ${ghPreview.claimCheck.message}`}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 
             {ghResult && (
               <div className="rounded-2xl bg-[#F5F6FA] border border-[#DDE1EC] p-4 space-y-3 animate-archetype-fade">
                 {ghResult.note && <p className="text-[14px] text-rose-700 font-semibold">{ghResult.note}</p>}
-                <p className="text-[15px] font-bold">
-                  Synced {ghResult.reposFound} repositories. Updated skills:
-                </p>
-                <div className="space-y-2">
-                  {ghResult.changes.map((c) => (
-                    <div key={c.skillId} className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-[#E5E0D5] last:border-b-0">
-                      <span className="text-[15px] font-semibold">{c.skillName}</span>
-                      <div className="flex items-center gap-3">
-                        <span className="font-mono-proof text-[14px] text-[#5C6860]">{c.beforeState} -&gt;</span>
-                        <Stamp state={c.afterState as SkillState} animateSlam={c.afterState === "verified"} />
-                      </div>
-                    </div>
-                  ))}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[15px] font-bold">
+                    {ghResult.mode === "repo" && ghResult.repoFullName
+                      ? `Synced repository ${ghResult.repoFullName}`
+                      : `Synced ${ghResult.reposFound} repositories for @${ghResult.username}`}
+                    {typeof ghResult.commits12m === "number" ? ` (${ghResult.commits12m} commits in 12m)` : ""}
+                  </p>
+                  {ghResult.profileUrl && (
+                    <a
+                      href={ghResult.profileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-text text-[14px]"
+                    >
+                      Open on GitHub
+                    </a>
+                  )}
                 </div>
+
+                {ghResult.languageBreakdown && ghResult.languageBreakdown.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {ghResult.languageBreakdown.map((l) => (
+                      <span
+                        key={l.language}
+                        className="font-mono-proof text-[13px] px-2.5 py-1 rounded-full bg-white border border-[#DDE1EC] text-[#15201A]"
+                      >
+                        {l.language} {l.percent}% ({(l.bytes / 1024).toFixed(1)} KB)
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {ghResult.changes.length === 0 ? (
+                    <p className="text-[14px] text-[#5C6860]">
+                      No mapped programming languages or dependencies were found in this link.
+                    </p>
+                  ) : (
+                    ghResult.changes.map((c) => (
+                      <div key={c.skillId} className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-[#E5E0D5] last:border-b-0">
+                        <span className="text-[15px] font-semibold">
+                          {c.skillName}{" "}
+                          <span className="font-mono-proof text-[13px] font-normal text-[#5C6860]">
+                            ({c.confidence.toFixed(2)})
+                          </span>
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono-proof text-[14px] text-[#5C6860]">{c.beforeState} -&gt;</span>
+                          <Stamp state={c.afterState as SkillState} animateSlam={c.afterState === "verified"} />
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {ghResult.claimCheck && (
+                  <div
+                    className={`rounded-xl border px-4 py-3 flex items-start gap-2.5 text-[14px] font-semibold ${
+                      ghResult.claimCheck.verdict === "verified"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        : ghResult.claimCheck.verdict === "weak_evidence"
+                          ? "bg-amber-50 border-amber-200 text-[#92400E]"
+                          : "bg-rose-50 border-rose-200 text-rose-700"
+                    }`}
+                  >
+                    {ghResult.claimCheck.verdict === "verified" ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
+                    ) : ghResult.claimCheck.verdict === "weak_evidence" ? (
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#C27824]" />
+                    ) : (
+                      <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
+                    )}
+                    <div>
+                      <p className="uppercase tracking-wider font-mono-proof text-[13px]">
+                        {ghResult.claimCheck.verdict === "rejected"
+                          ? `${ghResult.claimCheck.skillName} Claim Rejected`
+                          : ghResult.claimCheck.verdict === "verified"
+                            ? `${ghResult.claimCheck.skillName} Claim Verified`
+                            : `${ghResult.claimCheck.skillName} Claim Partially Supported`}
+                      </p>
+                      <p className="mt-0.5 font-normal">{ghResult.claimCheck.message}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
           <aside className="lg:col-span-4 rounded-2xl bg-[#F6F4EE] border border-[#E5E0D5] p-4 space-y-2">
-            <p className="section-heading">Sample handles</p>
+            <p className="section-heading">How GitHub sync works</p>
             <p className="text-[14px] text-[#5C6860]">
-              Try rahul-mehta-dev, ananya-web-craft, priya-systems, or rohan-ml-lab.
+              Paste a <strong>specific repository URL</strong> (like{" "}
+              <span className="font-mono-proof">https://github.com/owner/java-dsa</span>) to inspect only that repo&apos;s exact languages and commits without wiping other repos.
+            </p>
+            <p className="text-[14px] text-[#5C6860]">
+              Or paste a profile username (like <span className="font-mono-proof">octocat</span>) to scan your top public repositories.
             </p>
           </aside>
         </section>
@@ -286,23 +504,28 @@ export function EvidenceClient({
             <div className="flex flex-wrap gap-3">
               <input
                 type="text"
-                aria-label="LeetCode username"
+                aria-label="LeetCode username or profile URL"
                 value={lcUser}
                 onChange={(e) => setLcUser(e.target.value)}
-                placeholder="rahul_codes"
+                placeholder="https://leetcode.com/u/your_handle/"
                 className="min-h-[44px] flex-1 min-w-[200px] px-3.5 bg-white border border-[#DDE1EC] rounded-xl text-[15px]"
               />
               <button type="button" onClick={syncLeetCode} disabled={lcBusy} className="btn-emerald">
                 {lcBusy ? "Syncing..." : "Sync LeetCode"}
               </button>
             </div>
+            {lcError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-[14px] font-semibold text-rose-700 animate-archetype-fade">
+                {lcError}
+              </div>
+            )}
             {lcResult && (
               <div className="rounded-2xl bg-[#F6F4EE] border border-[#E5E0D5] p-4 space-y-1.5 animate-archetype-fade">
                 <p className="font-mono-proof text-[15px] font-bold">
                   Solved {lcResult.totalSolved}: Easy {lcResult.easySolved} · Medium {lcResult.mediumSolved} · Hard {lcResult.hardSolved}
                 </p>
                 <p className="text-[14px] text-[#5C6860]">
-                  Top tags: {lcResult.topTags.map((t) => `${t.tag} (${t.count})`).join(", ")}
+                  Top tags: {lcResult.topTags.map((t) => `${t.tag} (${t.count})`).join(", ") || "None"}
                 </p>
               </div>
             )}

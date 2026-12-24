@@ -99,7 +99,7 @@ export function ProofBoardClient({ initialItems }: { initialItems: ProofRowItem[
             href:
               sk.kind === "theoretical" || sk.kind === "both"
                 ? `/student/tests/${sk.id}`
-                : "/student/evidence",
+                : `/student/evidence?skill=${sk.id}#github`,
           },
           sourceUrls: {},
         };

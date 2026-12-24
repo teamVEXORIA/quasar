@@ -44,7 +44,7 @@ export function buildWhatWouldRaise(
     return {
       label: "Refresh proof before expiry",
       actionType: skill.kind === "theoretical" ? "test" : "github",
-      href: skill.kind === "theoretical" ? `/student/tests/${skill.id}` : "/student/evidence",
+      href: skill.kind === "theoretical" ? `/student/tests/${skill.id}` : `/student/evidence?skill=${skill.id}#github`,
     };
   }
 
@@ -75,6 +75,6 @@ export function buildWhatWouldRaise(
   return {
     label: `Link a repository that uses ${skill.name}`,
     actionType: "github",
-    href: "/student/evidence#github",
+    href: `/student/evidence?skill=${skill.id}#github`,
   };
 }

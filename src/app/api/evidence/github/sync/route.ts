@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
 import { withTenant } from "@/lib/db/client";
 import { consents, evidence, studentSkills, students } from "@/lib/db/schema";
-import { syncGitHubProfile } from "@/lib/adapters/github";
+import { evaluateGitHubClaim, syncGitHubProfile } from "@/lib/adapters/github";
 import { recomputeSkillState } from "@/lib/proof/recompute";
 import { SKILL_BY_ID } from "@/lib/proof/taxonomy";
 import { BRAND } from "@/lib/config/brand";
@@ -14,6 +14,7 @@ import { appendAuditLog } from "@/lib/audit/logger";
 const SyncSchema = z.object({
   username: z.string().min(1),
   previewOnly: z.boolean().optional(),
+  targetSkillId: z.string().optional(),
 });
 
 export async function POST(req: Request) {
@@ -39,32 +40,49 @@ export async function POST(req: Request) {
         {
           ok: false,
           status: gh.status,
-          error: gh.note ?? "Could not access this GitHub profile.",
+          mode: gh.mode,
+          error: gh.note ?? "Could not access this GitHub profile or repository.",
           username: gh.username,
+          repoFullName: gh.repoFullName,
           rateLimitRemaining: gh.rateLimitRemaining,
         },
         { status: httpStatus }
       );
     }
 
+    const targetSkillId = body.targetSkillId?.trim() || "";
+    const claimCheck = targetSkillId ? evaluateGitHubClaim(gh, targetSkillId) : null;
+
     if (body.previewOnly) {
       return NextResponse.json({
         preview: true,
         status: gh.status,
+        mode: gh.mode,
         username: gh.username,
+        repoFullName: gh.repoFullName,
         profileUrl: gh.profileUrl,
         usedFixture: gh.usedFixture,
         note: gh.note,
         publicRepos: gh.publicRepos,
         reposFound: gh.reposFound,
+        commits12m: gh.commits12m,
         languagesDetected: gh.languagesDetected,
+        languageBreakdown: gh.languageBreakdown,
         frameworksDetected: gh.frameworksDetected,
         rateLimitRemaining: gh.rateLimitRemaining,
-        willRead: [
-          "Public repository names and non-fork languages",
-          "Commit activity dates over the last 12 months",
-          "Manifest and config file names (package.json, requirements.txt, Dockerfile)",
-        ],
+        claimCheck,
+        willRead:
+          gh.mode === "repo"
+            ? [
+                `Exact language byte breakdown for ${gh.repoFullName}`,
+                "Recent commits in the last 12 months",
+                "Manifest & project structure files (pom.xml, package.json, requirements.txt, Dockerfile)",
+              ]
+            : [
+                "Public repository names and non-fork languages",
+                "Commit activity dates over the last 12 months",
+                "Manifest and config file names (package.json, requirements.txt, Dockerfile)",
+              ],
       });
     }
 
@@ -72,10 +90,12 @@ export async function POST(req: Request) {
       const studentId = session.studentId!;
       const now = new Date();
 
-      await tx
-        .update(students)
-        .set({ githubUsername: gh.username, updatedAt: now })
-        .where(eq(students.id, studentId));
+      if (claimCheck?.verdict !== "rejected") {
+        await tx
+          .update(students)
+          .set({ githubUsername: gh.username, updatedAt: now })
+          .where(eq(students.id, studentId));
+      }
 
       // Ensure github_reading consent is recorded when student explicitly runs Sync
       const [existingConsent] = await tx
@@ -100,17 +120,53 @@ export async function POST(req: Request) {
           .where(eq(consents.id, existingConsent.id));
       }
 
-      // Snapshot previous auto-synced github skills so removed ones also get recomputed
-      const prevGhEvidence = await tx
-        .select({ skillId: evidence.skillId })
+      const prevGhRows = await tx
+        .select({
+          id: evidence.id,
+          skillId: evidence.skillId,
+          sourceUrl: evidence.sourceUrl,
+          summary: evidence.summary,
+        })
         .from(evidence)
         .where(and(eq(evidence.studentId, studentId), eq(evidence.type, "github")));
-      const prevGhSkillIds = new Set(prevGhEvidence.map((row) => row.skillId));
 
-      // Replace previous auto-synced github evidence for clean re-sync
-      await tx
-        .delete(evidence)
-        .where(and(eq(evidence.studentId, studentId), eq(evidence.type, "github")));
+      const prevGhSkillIds = new Set<string>();
+
+      if (gh.mode === "repo" && gh.repoFullName) {
+        // When syncing a SPECIFIC repository URL, replace only previous evidence from this exact repo
+        // (keeping evidence from other repositories intact).
+        const targetRepoLower = gh.repoFullName.toLowerCase();
+        const targetUrlLower = gh.profileUrl.toLowerCase();
+        const toDeleteIds = prevGhRows
+          .filter((row) => {
+            const sumRepo =
+              typeof row.summary?.repoFullName === "string"
+                ? row.summary.repoFullName.toLowerCase()
+                : "";
+            const url = (row.sourceUrl ?? "").toLowerCase();
+            return sumRepo === targetRepoLower || url === targetUrlLower;
+          })
+          .map((row) => {
+            prevGhSkillIds.add(row.skillId);
+            return row.id;
+          });
+
+        if (toDeleteIds.length > 0) {
+          await tx.delete(evidence).where(inArray(evidence.id, toDeleteIds));
+        }
+      } else {
+        // When syncing a full GitHub profile, replace previous profile-level GitHub evidence
+        // while keeping explicitly linked individual repository evidence from the same owner?
+        // Actually replace all previous github evidence from profile syncs (rows without repoFullName)
+        // AND rows belonging to the previous profile so stale repos don't linger.
+        const toDeleteIds = prevGhRows.map((row) => {
+          prevGhSkillIds.add(row.skillId);
+          return row.id;
+        });
+        if (toDeleteIds.length > 0) {
+          await tx.delete(evidence).where(inArray(evidence.id, toDeleteIds));
+        }
+      }
 
       const newGhSkillIds = new Set<string>();
       const skillChanges: Array<{
@@ -165,7 +221,7 @@ export async function POST(req: Request) {
         });
       }
 
-      // Recompute any skills that previously had GitHub evidence but are no longer present
+      // Recompute any skills whose replaced GitHub evidence was removed
       for (const removedSkillId of prevGhSkillIds) {
         if (newGhSkillIds.has(removedSkillId)) continue;
         const skill = SKILL_BY_ID.get(removedSkillId);
@@ -201,11 +257,23 @@ export async function POST(req: Request) {
         tenantId: session.tenantId,
         actorType: "student",
         actorId: session.userId,
-        action: "github_evidence_synced",
+        action:
+          claimCheck?.verdict === "rejected"
+            ? "github_claim_rejected"
+            : "github_evidence_synced",
         subjectType: "student",
         subjectId: studentId,
         purpose: "github_reading",
-        payload: { username: gh.username, reposFound: gh.reposFound, usedFixture: gh.usedFixture },
+        payload: {
+          mode: gh.mode,
+          username: gh.username,
+          repoFullName: gh.repoFullName ?? null,
+          reposFound: gh.reposFound,
+          languagesDetected: gh.languagesDetected,
+          targetSkillId: targetSkillId || null,
+          claimVerdict: claimCheck?.verdict ?? null,
+          usedFixture: gh.usedFixture,
+        },
       });
 
       return skillChanges;
@@ -213,12 +281,19 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       ok: true,
+      mode: gh.mode,
       username: gh.username,
+      repoFullName: gh.repoFullName,
+      profileUrl: gh.profileUrl,
       usedFixture: gh.usedFixture,
       note: gh.note,
       reposFound: gh.reposFound,
+      commits12m: gh.commits12m,
       languagesDetected: gh.languagesDetected,
+      languageBreakdown: gh.languageBreakdown,
       frameworksDetected: gh.frameworksDetected,
+      rateLimitRemaining: gh.rateLimitRemaining,
+      claimCheck,
       changes,
     });
   } catch (err) {
