@@ -227,9 +227,9 @@ export function RoleDetailClient({ data }: { data: RoleDetailPayload }) {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2 bg-[#111114] border border-[#3F3F46] px-4 py-1.5 rounded-full text-white">
-            <span className="text-[14px] text-[#A1A1AA]">Fit score</span>
-            <span className="font-mono-proof text-[16px] font-bold text-emerald-400">
+          <div className="pill-emerald">
+            <span className="text-[13px] text-[#4F6B5D]">Fit score</span>
+            <span className="font-mono-proof text-[16px] font-extrabold text-[#1E4D3B]">
               {gap.matchScore}%
             </span>
           </div>

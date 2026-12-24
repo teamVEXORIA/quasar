@@ -46,7 +46,7 @@ export function DeskTray({
           Prepared by {item.agentName}
         </span>
         {item.ruleVersion && (
-          <span className="font-mono-proof text-[14px] px-3 py-1 rounded-full bg-[#111114] text-white">
+          <span className="pill-stone font-mono-proof">
             {item.ruleVersion}
           </span>
         )}

@@ -265,12 +265,12 @@ export function RulesBuilderClient({
       {/* Main Builder */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-8 studio-desk p-6 sm:p-7 space-y-5">
-          <div className="rounded-2xl bg-[#111114] border border-[#3F3F46] p-5 text-white space-y-1.5">
-            <p className="font-mono-proof text-[13px] text-[#A1A1AA] uppercase tracking-wider inline-flex items-center gap-1.5">
+          <div className="rounded-xl bg-[#EAF2EE] border border-[#C5DDD2] p-5 space-y-1.5">
+            <p className="font-mono-proof text-[12.5px] text-[#1E4D3B] font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
               <Scale className="w-3.5 h-3.5" />
-              Live Sentence Preview
+              Live Rule Preview
             </p>
-            <p className="text-[18px] font-semibold leading-snug">{previewSentence}</p>
+            <p className="text-[17px] font-semibold text-[#15201A] leading-snug">{previewSentence}</p>
           </div>
 
           <div className="space-y-3">

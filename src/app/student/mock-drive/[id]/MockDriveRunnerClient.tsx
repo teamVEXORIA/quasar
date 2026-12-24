@@ -487,7 +487,7 @@ export function MockDriveRunnerClient({ initial }: { initial: MockDriveSessionVi
                 onChange={(e) => setCode(e.target.value)}
                 rows={12}
                 spellCheck={false}
-                className="w-full rounded-2xl border border-[#3F3F46] bg-[#111114] text-[#F4F4F5] font-mono-proof text-[14px] leading-relaxed p-5 focus:outline-none focus:ring-2 focus:ring-[#1E4D3B]"
+                className="w-full rounded-xl border border-[#DDD6C7] bg-[#F5F2EB] text-[#15201A] font-mono-proof text-[14px] leading-relaxed p-5 focus:outline-none focus:border-[#1E4D3B] focus:ring-2 focus:ring-[#1E4D3B]/15"
               />
 
               <div className="flex flex-wrap items-center gap-3">

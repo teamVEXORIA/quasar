@@ -17,6 +17,7 @@ import {
 import { SKILL_BY_ID, SKILL_GROUPS } from "@/lib/proof/taxonomy";
 import { LedgerLine } from "@/components/LedgerLine";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { AnimatedNumber, ProgressBar } from "@/components/MotionPrimitives";
 
 export const dynamic = "force-dynamic";
 
@@ -154,106 +155,134 @@ export default async function StudentTodayPage() {
 
   return (
     <div className="space-y-6">
-      {/* Eye-Level Quick Status Strip (Tradeverse style) */}
-      <div className="flex flex-wrap items-center gap-2.5">
+      {/* Eye-Level Quick Status Strip */}
+      <div className="flex flex-wrap items-center gap-2 animate-stagger-in">
         {quickStripSkills.map((sk) => {
           const isVer = sk.state === "verified";
           return (
             <Link
               key={sk.id}
               href={sk.id === "sql" && !isVer ? "/student/tests/sql" : "/student/proof"}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl border text-[14px] font-semibold transition-all hover:-translate-y-0.5 ${
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-[13.5px] font-semibold transition-all hover:-translate-y-0.5 ${
                 isVer
-                  ? "bg-white border-[#DDE1EC] text-[#15201A] hover:border-[#1E4D3B]"
-                  : "bg-[#F0EDE4] border-[#E5E0D5] text-[#15201A] hover:border-[#C27824]"
+                  ? "bg-white border-[#D6DDD8] text-[#15201A] hover:border-[#1E4D3B]"
+                  : "bg-[#FBF3E7]/60 border-[#EAD4B3] text-[#15201A] hover:border-[#C27824]"
               }`}
             >
               {isVer ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#1E4D3B]" />
               ) : (
-                <Clock className="w-4 h-4 text-[#C27824]" />
+                <Clock className="w-3.5 h-3.5 text-[#C27824]" />
               )}
               <span>{sk.name}</span>
-              <span className="font-mono-proof text-[14px] text-[#5C6860]">
-                {isVer ? sk.confidence.toFixed(2) : sk.state}
+              <span className="font-mono-proof text-[12.5px] text-[#5C6860]">
+                {isVer ? sk.confidence.toFixed(2) : sk.state.replace(/_/g, " ")}
               </span>
             </Link>
           );
         })}
       </div>
 
-      {/* Unified Studio Desk */}
-      <div className="studio-desk">
-        <div className="bg-[#F5F6FA] border-b border-[#DDE1EC] px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="text-[15px] font-bold text-[#15201A]">Student Readiness Desk</span>
-            <span className="font-mono-proof text-[14px] text-[#5C6860]">
-              {data.firstDrive
-                ? `${data.firstDrive.companyName} · ${new Date(data.firstDrive.windowStart).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`
-                : "Placement Season 2026–27"}
-            </span>
+      {/* Unified Studio Desk — Swiss Ledger Layout */}
+      <div className="studio-desk animate-archetype-fade">
+        <div className="bg-[#FAF9F6] border-b border-[#E5E0D5] px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[14px] font-bold text-[#15201A]">Readiness Desk</span>
+            {data.firstDrive && (
+              <span className="font-mono-proof text-[13px] text-[#5C6860]">
+                {data.firstDrive.companyName} ·{" "}
+                {new Date(data.firstDrive.windowStart).toLocaleDateString("en-IN", {
+                  day: "numeric",
+                  month: "short",
+                })}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-3 bg-[#111114] border border-[#3F3F46] px-4 py-2 rounded-2xl text-white">
-            <span className="text-[14px] text-[#A1A1AA] font-semibold">Verified</span>
-            <span className="font-mono-proof text-[15px] font-bold text-emerald-400">
-              {verifiedSkills.length} / {data.mySkills.length}
+          <div className="pill-emerald font-mono-proof">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1E4D3B] animate-telemetry-pulse" />
+            <span>
+              <AnimatedNumber value={verifiedSkills.length} /> / {data.mySkills.length} verified
             </span>
           </div>
         </div>
 
-        <div className="p-6 sm:p-8 bg-[#F8FAFC] grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left 8 Columns: Headline + Group Coverage + Upcoming Drives */}
+        <div className="p-6 sm:p-8 bg-white grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+          {/* Left 8 Columns: Concise Headline + Progress Bars + Drives */}
           <div className="lg:col-span-8 space-y-6">
-            <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight text-[#15201A] leading-[1.2]">
-              <span className="text-[#1E4D3B]">{verifiedSkills.length} skills</span> are verified this month.{" "}
-              {data.firstDrive ? (
-                <>
-                  {data.firstDrive.companyName} visits on{" "}
-                  {new Date(data.firstDrive.windowStart).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                  })}{" "}
-                  and you match{" "}
-                  <span className="text-[#C27824]">
-                    {firstRoleMatched} of {firstRoleNeeds}
-                  </span>{" "}
-                  needs.
-                </>
-              ) : (
-                "Link GitHub or take a skill test to build your proof."
-              )}
-            </h1>
+            <div className="space-y-3">
+              <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight text-[#15201A] leading-[1.18]">
+                <span className="text-[#1E4D3B]">
+                  <AnimatedNumber value={verifiedSkills.length} /> verified
+                </span>
+                {data.firstDrive ? (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <span className="text-[#C27824]">
+                      <AnimatedNumber value={firstRoleMatched} />/{firstRoleNeeds}
+                    </span>{" "}
+                    skills match {data.firstDrive.companyName}
+                  </>
+                ) : (
+                  " skills on your ledger"
+                )}
+              </h1>
+              <div className="max-w-md space-y-1.5">
+                <ProgressBar
+                  value={verifiedSkills.length}
+                  max={Math.max(1, data.mySkills.length)}
+                  tone="emerald"
+                  className="h-2"
+                />
+                <p className="font-mono-proof text-[12.5px] text-[#5C6860]">
+                  {data.mySkills.length > 0
+                    ? `${Math.round((verifiedSkills.length / data.mySkills.length) * 100)}% of tracked skills backed by proof`
+                    : "Link evidence to begin"}
+                </p>
+              </div>
+            </div>
 
-            <div className="studio-card p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="section-heading">My proof by group</h2>
-                <Link href="/student/proof" className="btn-text">
-                  View all {data.mySkills.length} skills
+            <div className="pt-2 space-y-3.5">
+              <div className="flex items-center justify-between border-b border-[#E5E0D5] pb-2">
+                <h2 className="section-heading">Proof by group</h2>
+                <Link href="/student/proof" className="btn-text text-[14px] min-h-[32px]">
+                  All {data.mySkills.length} skills
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {groupStrip.map((g) => (
+                {groupStrip.map((g, idx) => (
                   <Link
                     key={g.group}
                     href="/student/proof"
-                    className="rounded-xl bg-[#F6F4EE] border border-[#E5E0D5] p-3.5 hover:border-[#1E4D3B] transition-colors"
+                    style={{ animationDelay: `${idx * 45}ms` }}
+                    className="studio-card hover-lift p-3.5 space-y-2.5 animate-stagger-in"
                   >
-                    <p className="text-[15px] font-semibold text-[#15201A]">{g.group}</p>
-                    <p className="mt-1 font-mono-proof text-[14px] text-[#5C6860]">
-                      <span className="text-emerald-700 font-bold">{g.verified}</span> / {g.total} verified
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[14.5px] font-semibold text-[#15201A] truncate">{g.group}</p>
+                      <span className="font-mono-proof text-[13px] font-bold text-[#1E4D3B] shrink-0">
+                        {g.verified}/{g.total}
+                      </span>
+                    </div>
+                    <ProgressBar
+                      value={g.verified}
+                      max={Math.max(1, g.total)}
+                      tone={g.verified === 0 ? "ochre" : "emerald"}
+                      delayMs={idx * 50}
+                    />
                   </Link>
                 ))}
               </div>
             </div>
 
-            <ScrollReveal direction="up" delay={60}>
-              <div className="studio-card p-5 space-y-2">
-                <div className="flex items-center justify-between mb-1">
-                  <h2 className="section-heading">Upcoming campus drives</h2>
-                  <Link href="/student/evidence" className="btn-text">
-                    Link evidence
+            <ScrollReveal direction="up" delay={50}>
+              <div className="pt-2 space-y-2">
+                <div className="flex items-center justify-between border-b border-[#E5E0D5] pb-2">
+                  <h2 className="section-heading">Campus drives</h2>
+                  <Link href="/student/companies" className="btn-text text-[14px] min-h-[32px]">
+                    Compare fit
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
                 {data.upcomingDrives.map((drive) => {
@@ -264,9 +293,9 @@ export default async function StudentTodayPage() {
                   });
                   const statusText = dec
                     ? dec.eligible
-                      ? `Eligible (Rule v${dec.ruleVersion})`
-                      : `Not eligible: ${dec.failed[0] ?? "See rule details"}`
-                    : `${drive.roleTitle} · ${drive.stage}`;
+                      ? `Eligible · v${dec.ruleVersion}`
+                      : `Not eligible · ${dec.failed[0] ?? "See details"}`
+                    : drive.stage;
 
                   return (
                     <LedgerLine
@@ -281,41 +310,39 @@ export default async function StudentTodayPage() {
             </ScrollReveal>
           </div>
 
-          {/* Right 4 Columns: Action Desk Card */}
-          <aside className="lg:col-span-4 space-y-5">
-            <div className="rounded-2xl bg-white border border-[#DDE1EC] p-6 shadow-xs space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-[14px] font-semibold text-[#C27824]">
-                Recommended Next Step
-              </div>
-              <h2 className="text-[22px] font-extrabold text-[#15201A] leading-snug">
+          {/* Right 4 Columns: Clean Action Card (No Black Blocks) */}
+          <aside className="lg:col-span-4 space-y-4">
+            <div className="rounded-2xl bg-[#FAF9F6] border border-[#E5E0D5] p-5 space-y-4">
+              <span className="pill-ochre text-[12.5px] px-3 py-1">
+                Next step
+              </span>
+              <h2 className="text-[20px] font-extrabold text-[#15201A] leading-snug">
                 {nextAction.title}
               </h2>
-              <p className="text-[15px] text-[#5C6860]">{nextAction.detail}</p>
-              <Link href={nextAction.href} className="btn-emerald w-full">
-                <span>{nextAction.cta}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link href="/student/proof" className="btn-moondust w-full">
-                Open My proof
-              </Link>
-            </div>
-
-            <div className="rounded-2xl bg-[#111114] border border-[#3F3F46] p-5 text-white space-y-2">
-              <p className="font-mono-proof text-[14px] text-[#A1A1AA] uppercase tracking-wider">
-                Proof Policy
+              <p className="text-[14px] text-[#5C6860] leading-relaxed">{nextAction.detail}</p>
+              <div className="space-y-2.5 pt-1">
+                <Link href={nextAction.href} className="btn-emerald w-full">
+                  <span>{nextAction.cta}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link href="/student/proof" className="btn-outline w-full">
+                  Open My proof
+                </Link>
+              </div>
+              <p className="text-[12.5px] text-[#5C6860] pt-2 border-t border-[#E5E0D5]">
+                {nextAction.note}
               </p>
-              <p className="text-[15px] text-white leading-relaxed">{nextAction.note}</p>
             </div>
 
             {data.latestRoadmap && data.nextRoadmapStep && (
-              <div className="rounded-2xl bg-white border border-[#DDE1EC] p-5 shadow-xs space-y-3">
-                <p className="font-mono-proof text-[14px] text-[#1E4D3B] font-semibold">
-                  Active Roadmap · {data.latestRoadmap.roleTitle}
+              <div className="studio-card hover-lift p-5 space-y-2.5">
+                <p className="font-mono-proof text-[12.5px] text-[#1E4D3B] font-semibold uppercase tracking-wide">
+                  Roadmap · {data.latestRoadmap.roleTitle}
                 </p>
-                <p className="text-[16px] font-bold text-[#15201A]">
+                <p className="text-[15px] font-bold text-[#15201A]">
                   {data.nextRoadmapStep.title}
                 </p>
-                <p className="text-[14px] text-[#5C6860]">
+                <p className="font-mono-proof text-[13px] text-[#5C6860]">
                   Due{" "}
                   {new Date(data.nextRoadmapStep.dueOn).toLocaleDateString("en-IN", {
                     day: "numeric",
@@ -325,10 +352,10 @@ export default async function StudentTodayPage() {
                 </p>
                 <Link
                   href={`/student/companies/${data.latestRoadmap.roleId}`}
-                  className="btn-text inline-flex items-center gap-1"
+                  className="btn-text text-[14px] min-h-[32px] px-0"
                 >
-                  <span>Open full roadmap</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>Full roadmap</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
             )}

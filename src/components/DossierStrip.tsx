@@ -19,10 +19,10 @@ export function DossierStrip({
 }) {
   return (
     <article
-      className={`studio-card p-5 transition-all ${
+      className={`studio-card hover-lift p-5 transition-all animate-stagger-in ${
         selected
           ? "border-[#1E4D3B] ring-2 ring-[#1E4D3B]/15 bg-white"
-          : "hover:border-[#1E4D3B]/40"
+          : ""
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

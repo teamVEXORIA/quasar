@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
 import { BRAND } from "@/lib/config/brand";
+import { ProvenaLogoMark } from "@/components/ProvenaLogo";
 
 const PURPOSES = [
   {
@@ -75,9 +75,7 @@ export default function ConsentPage() {
     <main className="min-h-screen max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-8">
       <header className="flex items-center justify-between pb-4 border-b border-[#E5E0D5]">
         <div className="flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-xl bg-[#1E4D3B] text-white flex items-center justify-center">
-            <ShieldCheck className="w-4 h-4" />
-          </span>
+          <ProvenaLogoMark className="w-8 h-8 shadow-xs rounded-[7px]" />
           <span className="text-[22px] font-extrabold">{BRAND.name}</span>
         </div>
         <span className="font-mono-proof text-[14px] px-3 py-1 rounded-full bg-[#F0EDE4] border border-[#E5E0D5] text-[#5C6860]">

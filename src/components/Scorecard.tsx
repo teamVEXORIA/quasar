@@ -73,8 +73,8 @@ export function Scorecard({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#111114] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono-proof text-[15px] font-bold">
+          <div className="rounded-xl bg-[#EAF2EE] border border-[#C5DDD2] px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono-proof text-[15px] font-bold text-[#1E4D3B]">
               Total {total} of {maxTotal}
             </span>
             {typeof data.previousTotal === "number" && (

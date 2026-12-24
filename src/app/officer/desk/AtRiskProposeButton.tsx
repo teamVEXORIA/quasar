@@ -56,7 +56,7 @@ export function AtRiskProposeButton({ previewCount }: { previewCount: number }) 
             <span>At-Risk Support Monitor</span>
           </p>
           <p className="text-[14px] text-[#5C6860]">
-            {previewCount} active student(s) currently meet mentor support criteria (backlogs, low verified proof, CGPA, or 0 eligible drives).
+            {previewCount} student(s) currently flagged for mentor escalation.
           </p>
         </div>
 

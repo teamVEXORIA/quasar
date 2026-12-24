@@ -30,6 +30,7 @@ import {
   identifyAtRiskStudents,
 } from "@/lib/intelligence/forecast";
 import { LedgerLine } from "@/components/LedgerLine";
+import { AnimatedNumber, ProgressBar } from "@/components/MotionPrimitives";
 import { AtRiskProposeButton } from "./AtRiskProposeButton";
 
 export const dynamic = "force-dynamic";
@@ -300,53 +301,54 @@ export default async function OfficerDeskPage() {
 
       {/* Live DB KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="studio-card p-5 space-y-1">
-          <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#5C6860]">
+        <div className="studio-card hover-lift p-5 space-y-1 animate-stagger-in" style={{ animationDelay: "0ms" }}>
+          <p className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#5C6860]">
             <Users className="w-4 h-4 text-[#1E4D3B]" />
-            Active Cohort
+            Cohort
           </p>
           <p className="font-mono-proof text-[30px] font-extrabold text-[#15201A]">
-            {stats.totalStudents}
+            <AnimatedNumber value={stats.totalStudents} />
           </p>
-          <p className="text-[14px] text-[#5C6860]">{stats.consentedCount} consented to share</p>
+          <p className="text-[13px] text-[#5C6860]">{stats.consentedCount} consented</p>
         </div>
 
-        <div className="studio-card p-5 space-y-1">
-          <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#5C6860]">
-            <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            Students with Verified Proof
+        <div className="studio-card hover-lift p-5 space-y-1 animate-stagger-in" style={{ animationDelay: "45ms" }}>
+          <p className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#5C6860]">
+            <ShieldCheck className="w-4 h-4 text-[#1E4D3B]" />
+            Verified Proof
           </p>
           <p className="font-mono-proof text-[30px] font-extrabold text-[#1E4D3B]">
-            {stats.verifiedStudents}
+            <AnimatedNumber value={stats.verifiedStudents} />
           </p>
-          <p className="text-[14px] text-[#5C6860]">
-            {stats.totalStudents > 0
-              ? `${Math.round((stats.verifiedStudents / stats.totalStudents) * 100)}% of active cohort`
-              : "No students yet"}
-          </p>
+          <ProgressBar
+            value={stats.verifiedStudents}
+            max={Math.max(1, stats.totalStudents)}
+            tone="emerald"
+            delayMs={120}
+          />
         </div>
 
-        <div className="studio-card p-5 space-y-1">
-          <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#5C6860]">
+        <div className="studio-card hover-lift p-5 space-y-1 animate-stagger-in" style={{ animationDelay: "90ms" }}>
+          <p className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#5C6860]">
             <ClipboardCheck className="w-4 h-4 text-[#C27824]" />
-            Pending Approvals
+            Pending Tray
           </p>
           <p className="font-mono-proof text-[30px] font-extrabold text-[#C27824]">
-            {stats.pendingApprovals.length}
+            <AnimatedNumber value={stats.pendingApprovals.length} />
           </p>
-          <p className="text-[14px] text-[#5C6860]">Awaiting human review</p>
+          <p className="text-[13px] text-[#5C6860]">Awaiting review</p>
         </div>
 
-        <div className="studio-card p-5 space-y-1">
-          <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#5C6860]">
-            <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+        <div className="studio-card hover-lift p-5 space-y-1 animate-stagger-in" style={{ animationDelay: "135ms" }}>
+          <p className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#5C6860]">
+            <CheckCircle2 className="w-4 h-4 text-[#1E4D3B]" />
             Active Drives
           </p>
           <p className="font-mono-proof text-[30px] font-extrabold text-[#15201A]">
-            {stats.driveRows.length}
+            <AnimatedNumber value={stats.driveRows.length} />
           </p>
-          <p className="text-[14px] text-[#5C6860]">
-            {stats.approvedEligibleDecisions} approved eligible entries
+          <p className="text-[13px] text-[#5C6860]">
+            {stats.approvedEligibleDecisions} eligible entries
           </p>
         </div>
       </div>
@@ -405,12 +407,6 @@ export default async function OfficerDeskPage() {
                     : item.status === "watch"
                       ? "bg-amber-50 border-amber-200 text-[#C27824]"
                       : "bg-emerald-50 border-emerald-200 text-emerald-800";
-                const barClass =
-                  item.status === "bottleneck"
-                    ? "bg-rose-600"
-                    : item.status === "watch"
-                      ? "bg-[#C27824]"
-                      : "bg-[#1E4D3B]";
                 return (
                   <div key={item.skillId} className="space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]">
@@ -422,12 +418,17 @@ export default async function OfficerDeskPage() {
                         {item.status}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-[#F0EDE4] overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${barClass}`}
-                        style={{ width: `${Math.min(100, item.verifiedPct)}%` }}
-                      />
-                    </div>
+                    <ProgressBar
+                      value={item.verifiedPct}
+                      tone={
+                        item.status === "bottleneck"
+                          ? "rose"
+                          : item.status === "watch"
+                            ? "ochre"
+                            : "emerald"
+                      }
+                      className="h-2"
+                    />
                     <p className="font-mono-proof text-[12px] text-[#5C6860]">
                       {item.verifiedCount}/{item.totalStudents} verified ({item.verifiedPct}%) · gap pressure {item.gapPressure}
                     </p>

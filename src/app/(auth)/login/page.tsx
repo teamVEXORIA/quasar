@@ -9,11 +9,10 @@ import {
   Building2,
   CheckCircle2,
   GraduationCap,
-  ShieldCheck,
-  Sparkles,
   UserCheck,
 } from "lucide-react";
 import { BRAND } from "@/lib/config/brand";
+import { ProvenaLogoMark } from "@/components/ProvenaLogo";
 import { ScrollReveal } from "@/components/ScrollReveal";
 
 const DEMO_SLIPS = [
@@ -176,23 +175,14 @@ export default function LoginPage() {
       <div className="fixed top-3 left-0 right-0 z-50 px-4 sm:px-6 lg:px-8 flex justify-center pointer-events-none">
         <header className="pointer-events-auto w-full max-w-7xl bg-white/95 backdrop-blur-md border border-[#DDD6C7] rounded-full py-2.5 px-5 sm:px-7 shadow-[0_4px_16px_rgba(0,0,0,0.05)] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-[#1E4D3B] text-white flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4" />
-            </span>
+            <ProvenaLogoMark className="w-8 h-8 shadow-xs rounded-[7px]" />
             <span className="text-[20px] font-extrabold tracking-tight text-[#15201A]">
               {BRAND.name}
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <a
-              href="/styleguide"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1E3A8A] text-[14px] font-medium transition-colors"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>UI Kit</span>
-            </a>
-            <span className="font-mono-proof text-[14px] px-3 py-1 rounded-full bg-[#F0EDE4] border border-[#E5E0D5] text-[#15201A]">
+            <span className="pill-stone font-mono-proof">
               {BRAND.demoTag}
             </span>
             <button
@@ -418,7 +408,7 @@ export default function LoginPage() {
                       onClick={() => setActiveTabId(tab.id)}
                       className={`px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer ${
                         active
-                          ? "bg-[#111111] text-white shadow-xs"
+                          ? "bg-[#1E4D3B] text-white shadow-xs"
                           : "text-[#525866] hover:text-[#15201A]"
                       }`}
                     >
@@ -428,9 +418,9 @@ export default function LoginPage() {
                 })}
               </div>
 
-              <div className="bg-[#111114] border border-[#3F3F46] px-4 py-2 rounded-2xl text-white font-mono-proof text-[14px]">
-                <span className="text-[#A1A1AA] mr-2">Benchmark</span>
-                <span className="font-bold text-emerald-400">{activeComp.stat}</span>
+              <div className="pill-emerald font-mono-proof">
+                <span className="text-[#4F6B5D] font-semibold">Benchmark</span>
+                <span className="font-extrabold text-[#1E4D3B]">{activeComp.stat}</span>
               </div>
             </div>
 

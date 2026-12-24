@@ -242,8 +242,8 @@ export function SkillTestClient({
           <span className="font-mono-proof text-[15px] font-bold text-[#15201A]">
             {skillName} · Question {currentIdx + 1} of {questions.length}
           </span>
-          <div className="bg-[#111114] border border-[#3F3F46] px-3.5 py-1.5 rounded-full text-white font-mono-proof text-[14px] inline-flex items-center gap-2">
-            <Clock className="w-4 h-4 text-emerald-400" />
+          <div className="pill-stone font-mono-proof">
+            <Clock className="w-4 h-4 text-[#1E4D3B]" />
             <span>{secondsGuide}s guide · {answeredCount}/{questions.length}</span>
           </div>
         </div>

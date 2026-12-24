@@ -12,16 +12,20 @@
   --tray: #E7ECF5;
   --border-warm: #E5E0D5;
   --border-pill: #DDD6C7;
-  --border-desk: #DDE1EC;
+  --border-desk: #DCD6C8;
 
   --ink: #15201A;
-  --ink-heading: #22223B;
+  --ink-heading: #15201A;
   --ink-muted: #5C6860;
   --ink-slate: #525866;
 
   --forest: #1E4D3B;
   --forest-hover: #153A2C;
+  --forest-soft: #EAF2EE;
+  --forest-line: #C5DDD2;
   --ochre: #C27824;
+  --ochre-soft: #FBF3E7;
+  --ochre-line: #EAD4B3;
   --titanium: #111114;
 
   --emerald: #10B981;
@@ -37,13 +41,15 @@ html,
 body {
   background-color: #F6F4EE;
   background-image:
-    radial-gradient(at 15% 0%, rgba(30, 77, 59, 0.04) 0px, transparent 55%),
-    radial-gradient(at 85% 15%, rgba(16, 185, 129, 0.03) 0px, transparent 50%);
+    radial-gradient(at 12% 0%, rgba(30, 77, 59, 0.045) 0px, transparent 52%),
+    radial-gradient(at 88% 12%, rgba(194, 120, 36, 0.03) 0px, transparent 48%),
+    radial-gradient(rgba(21, 32, 26, 0.045) 0.75px, transparent 0.75px);
+  background-size: auto, auto, 24px 24px;
   background-attachment: fixed;
   color: #15201A;
   font-family: "Inter", "IBM Plex Sans", system-ui, -apple-system, sans-serif;
-  font-size: 16px;
-  line-height: 1.55;
+  font-size: 15.5px;
+  line-height: 1.5;
   min-height: 100%;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -199,20 +205,67 @@ body {
   color: #C27824;
 }
 
-/* Studio Desk Card */
+/* Studio Desk Card — Crisp Swiss Ledger Hairlines */
 .studio-desk {
-  background-color: rgba(255, 255, 255, 0.95);
-  border: 1px solid #DDE1EC;
-  border-radius: 24px;
-  box-shadow: 0 18px 45px -16px rgba(34, 34, 59, 0.12);
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px solid #DDD7C9;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(21, 32, 26, 0.04), 0 16px 36px -22px rgba(21, 32, 26, 0.14);
   overflow: hidden;
 }
 
 .studio-card {
   background-color: #FFFFFF;
   border: 1px solid #E5E0D5;
-  border-radius: 16px;
-  box-shadow: 0 2px 10px -4px rgba(21, 32, 26, 0.06);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(21, 32, 26, 0.03);
+  transition: border-color 180ms var(--ease-panel), box-shadow 180ms var(--ease-panel), transform 180ms var(--ease-panel);
+}
+
+.hover-lift:hover {
+  border-color: #1E4D3B;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -14px rgba(30, 77, 59, 0.22);
+}
+
+/* Tonal Pills — replaces heavy black #111114 pills inside page bodies */
+.pill-emerald {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background-color: #EAF2EE;
+  border: 1px solid #C5DDD2;
+  color: #1E4D3B;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+.pill-ochre {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background-color: #FBF3E7;
+  border: 1px solid #EAD4B3;
+  color: #9A5E19;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+.pill-stone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background-color: #F2EFE7;
+  border: 1px solid #DDD6C7;
+  color: #15201A;
+  font-weight: 600;
+  font-size: 13.5px;
 }
 
 /* Tradeverse Animations */
@@ -265,8 +318,38 @@ body {
   }
 }
 
+@keyframes progressFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes staggerRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-archetype-fade {
-  animation: archetypeFadeIn 0.35s var(--ease-panel) forwards;
+  animation: archetypeFadeIn 0.32s var(--ease-panel) both;
+}
+
+.animate-stagger-in {
+  opacity: 0;
+  animation: staggerRise 0.42s var(--ease-panel) forwards;
+}
+
+.animate-progress-fill {
+  transform-origin: left center;
+  animation: progressFill 0.65s var(--ease-panel) both;
 }
 
 .animate-telemetry-pulse {
@@ -293,11 +376,15 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-archetype-fade,
+  .animate-stagger-in,
+  .animate-progress-fill,
   .animate-telemetry-pulse,
   .animate-drawer-in,
   .animate-stamp-pop,
   .animate-marquee-stream {
     animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
   * {
     transition-duration: 0.01ms !important;

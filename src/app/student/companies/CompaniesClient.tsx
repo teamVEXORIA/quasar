@@ -141,7 +141,7 @@ export function CompaniesClient({ companies }: { companies: CompanyFitCard[] }) 
                     Estimated fit: {jdResult.gap.matchScore}%
                   </h3>
                 </div>
-                <div className="bg-[#111114] text-white px-4 py-1.5 rounded-full font-mono-proof text-[14px] font-bold">
+                <div className="pill-emerald font-mono-proof">
                   {jdResult.gap.verifiedCount} / {jdResult.gap.totalRequired} verified
                 </div>
               </div>
@@ -210,9 +210,9 @@ export function CompaniesClient({ companies }: { companies: CompanyFitCard[] }) 
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3 bg-[#111114] border border-[#3F3F46] px-4 py-2.5 rounded-2xl text-white shrink-0">
-                    <span className="text-[14px] text-[#A1A1AA] font-semibold">Fit</span>
-                    <span className="font-mono-proof text-[20px] font-extrabold text-emerald-400">
+                  <div className="pill-emerald px-4 py-2 shrink-0">
+                    <span className="text-[13px] text-[#4F6B5D] font-semibold">Fit</span>
+                    <span className="font-mono-proof text-[20px] font-extrabold text-[#1E4D3B]">
                       {item.matchScore}%
                     </span>
                   </div>

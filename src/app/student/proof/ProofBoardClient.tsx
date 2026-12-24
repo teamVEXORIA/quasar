@@ -179,7 +179,7 @@ export function ProofBoardClient({ initialItems }: { initialItems: ProofRowItem[
                 onClick={() => setFilter(tab.key)}
                 className={`px-4 py-1.5 rounded-xl text-[14px] font-semibold transition-all cursor-pointer ${
                   filter === tab.key
-                    ? "bg-[#111111] text-white shadow-xs"
+                    ? "bg-[#1E4D3B] text-white shadow-xs"
                     : "text-[#525866] hover:text-[#15201A]"
                 }`}
               >
@@ -201,9 +201,9 @@ export function ProofBoardClient({ initialItems }: { initialItems: ProofRowItem[
               />
             </div>
 
-            <div className="bg-[#111114] border border-[#3F3F46] px-4 py-1.5 rounded-2xl text-white font-mono-proof text-[14px]">
-              <span className="text-[#A1A1AA] mr-2">Verified</span>
-              <span className="font-bold text-emerald-400">
+            <div className="pill-emerald font-mono-proof">
+              <span className="text-[#4F6B5D] font-semibold">Verified</span>
+              <span className="font-extrabold text-[#1E4D3B]">
                 {verifiedCount}/{items.length}
               </span>
             </div>

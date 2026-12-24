@@ -405,9 +405,9 @@ export function DrivesWorkflowClient({
                                 {Math.round(r.ratioToMax * 100)}% of top
                               </span>
                             </div>
-                            <div className="h-2 rounded-full bg-white border border-[#E5E0D5] overflow-hidden">
+                            <div className="h-2 rounded-full bg-[#EFEBE2] overflow-hidden">
                               <div
-                                className={`h-full rounded-full ${
+                                className={`h-full rounded-full animate-progress-fill ${
                                   r.flagged ? "bg-rose-600" : r.smallSample ? "bg-[#9CA3AF]" : "bg-[#1E4D3B]"
                                 }`}
                                 style={{ width: `${Math.min(100, Math.round(r.ratioToMax * 100))}%` }}

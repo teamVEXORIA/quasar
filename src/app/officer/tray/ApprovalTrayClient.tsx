@@ -97,14 +97,14 @@ export function ApprovalTrayClient({
             Human-in-the-Loop Governance
           </p>
           <h1 className="page-title mt-1">Approval Tray</h1>
-          <p className="mt-1 text-[16px] text-[#5C6860]">
-            Use keyboard shortcuts <span className="font-mono-proof font-bold">A</span> approve,{" "}
-            <span className="font-mono-proof font-bold">R</span> reject,{" "}
-            <span className="font-mono-proof font-bold">E</span> edit &amp; approve.
+          <p className="mt-1 text-[14px] text-[#5C6860]">
+            Shortcuts: <span className="font-mono-proof font-bold text-[#15201A]">A</span> approve ·{" "}
+            <span className="font-mono-proof font-bold text-[#15201A]">R</span> reject ·{" "}
+            <span className="font-mono-proof font-bold text-[#15201A]">E</span> edit
           </p>
         </div>
 
-        <div className="bg-[#111114] text-white px-4 py-2 rounded-2xl font-mono-proof text-[14px] font-bold">
+        <div className="pill-ochre font-mono-proof">
           {pending.length} pending
         </div>
       </div>
@@ -172,8 +172,8 @@ export function ApprovalTrayClient({
         <div className="studio-desk p-8 text-center space-y-3">
           <ClipboardCheck className="w-8 h-8 text-[#1E4D3B] mx-auto" />
           <h2 className="text-[22px] font-extrabold text-[#15201A]">Tray is clear</h2>
-          <p className="text-[15px] text-[#5C6860] max-w-md mx-auto">
-            No pending eligibility batches, shortlist releases, appeals, scheduling slots, fairness reviews, or at-risk support flags right now.
+          <p className="text-[14px] text-[#5C6860] max-w-md mx-auto">
+            No pending agent proposals right now.
           </p>
           <div className="pt-2">
             <Link href="/officer/rules" className="btn-emerald">

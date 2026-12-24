@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShieldCheck, Sparkles } from "lucide-react";
 import { BRAND } from "@/lib/config/brand";
+import { ProvenaLogoMark } from "./ProvenaLogo";
 import { RoleSwitcher } from "./RoleSwitcher";
 
 export interface NavItem {
@@ -83,9 +83,7 @@ export function WorkspaceShell({
                 href={navItems[0].href}
                 className="flex items-center gap-2 shrink-0 group"
               >
-                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#1E4D3B] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
-                  <ShieldCheck className="w-4 h-4" />
-                </span>
+                <ProvenaLogoMark className="w-7 h-7 sm:w-8 sm:h-8 shadow-xs rounded-[7px] group-hover:scale-105 transition-transform" />
                 <span className="hidden sm:inline text-[20px] font-extrabold tracking-tight text-[#15201A]">
                   {BRAND.name}
                 </span>
@@ -116,16 +114,6 @@ export function WorkspaceShell({
 
             {/* Right Controls: Role Switcher + Metallic User Pill */}
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              <div className="hidden xl:flex items-center">
-                <Link
-                  href="/styleguide"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[#5C6860] hover:text-[#15201A] hover:bg-[#F0EDE4] text-[13px] font-medium transition-colors"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>UI Kit</span>
-                </Link>
-              </div>
-
               <RoleSwitcher currentRole={role} compact />
 
               <Link

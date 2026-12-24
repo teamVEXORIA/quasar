@@ -74,12 +74,12 @@ export function WhyDrawer({
           </button>
         </div>
 
-        {/* Metallic Dark Summary Card */}
+        {/* Clean Tonal Summary Card */}
         {data.state && (
-          <div className="mt-5 rounded-2xl bg-[#111114] border border-[#3F3F46] p-4 text-white flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-5 rounded-xl bg-[#F4F1EA] border border-[#DDD6C7] p-4 flex flex-wrap items-center justify-between gap-3">
             <Stamp state={data.state} />
             {typeof data.confidence === "number" && (
-              <span className="font-mono-proof text-[15px] font-bold text-white">
+              <span className="font-mono-proof text-[14px] font-bold text-[#1E4D3B]">
                 Confidence {data.confidence.toFixed(2)}
               </span>
             )}
