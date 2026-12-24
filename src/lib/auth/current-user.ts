@@ -5,6 +5,13 @@ import { getSystemDb, withTenant } from "@/lib/db/client";
 import { students, tenants } from "@/lib/db/schema";
 import { ensureSeeded } from "@/lib/db/seed/data";
 
+const globalForWorkspace = globalThis as unknown as {
+  __provenaTenantNames?: Map<string, string>;
+};
+if (!globalForWorkspace.__provenaTenantNames) {
+  globalForWorkspace.__provenaTenantNames = new Map<string, string>();
+}
+
 export async function requireWorkspaceSession(): Promise<{
   session: SessionPayload;
   collegeName: string;
@@ -14,11 +21,23 @@ export async function requireWorkspaceSession(): Promise<{
     redirect("/login");
   }
   await ensureSeeded();
-  const db = await getSystemDb();
-  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, session.tenantId)).limit(1);
+
+  const cache = globalForWorkspace.__provenaTenantNames!;
+  let collegeName = cache.get(session.tenantId);
+  if (!collegeName) {
+    const db = await getSystemDb();
+    const [tenant] = await db
+      .select({ name: tenants.name })
+      .from(tenants)
+      .where(eq(tenants.id, session.tenantId))
+      .limit(1);
+    collegeName = tenant?.name ?? "Harbour Institute of Technology, Mumbai";
+    cache.set(session.tenantId, collegeName);
+  }
+
   return {
     session,
-    collegeName: tenant?.name ?? "Harbour Institute of Technology, Mumbai",
+    collegeName,
   };
 }
 

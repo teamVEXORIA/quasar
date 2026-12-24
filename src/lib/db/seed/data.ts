@@ -828,6 +828,21 @@ export async function runSeed(force = false): Promise<{ seeded: boolean; message
   return { seeded: true, message: "Seeded Provena demo universe (150 students, 55 skills, 3 companies)." };
 }
 
+const globalForSeed = globalThis as unknown as {
+  __provenaSeeded?: boolean;
+  __provenaSeedPromise?: Promise<void>;
+};
+
 export async function ensureSeeded(): Promise<void> {
-  await runSeed(false);
+  if (globalForSeed.__provenaSeeded) return;
+  if (!globalForSeed.__provenaSeedPromise) {
+    globalForSeed.__provenaSeedPromise = runSeed(false)
+      .then(() => {
+        globalForSeed.__provenaSeeded = true;
+      })
+      .finally(() => {
+        globalForSeed.__provenaSeedPromise = undefined;
+      });
+  }
+  await globalForSeed.__provenaSeedPromise;
 }

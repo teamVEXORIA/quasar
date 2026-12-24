@@ -10,10 +10,12 @@ import {
   appeals,
   applications,
   approvals,
+  driveEvents,
   drives,
   eligibilityDecisions,
   notifications,
   students,
+  users,
 } from "@/lib/db/schema";
 import { appendAuditLog } from "@/lib/audit/logger";
 
@@ -83,6 +85,8 @@ export async function POST(
         .where(eq(agentActions.id, item.agentActionId));
 
       let affectedCount = 0;
+      let auditPurpose: "eligibility_evaluation" | "governance_audit" = "eligibility_evaluation";
+      const extraAuditPayload: Record<string, unknown> = {};
 
       if (item.kind === "eligibility") {
         const driveId = typeof item.proposal.driveId === "string" ? item.proposal.driveId : null;
@@ -258,6 +262,115 @@ export async function POST(
             });
           }
         }
+      } else if (item.kind === "slot") {
+        auditPurpose = "governance_audit";
+        const driveId = typeof item.proposal.driveId === "string" ? item.proposal.driveId : null;
+        const startsAtRaw = typeof item.proposal.startsAt === "string" ? item.proposal.startsAt : null;
+        const endsAtRaw = typeof item.proposal.endsAt === "string" ? item.proposal.endsAt : null;
+        const room =
+          typeof item.proposal.room === "string" && item.proposal.room.trim()
+            ? item.proposal.room.trim()
+            : "Placement Hall A";
+        const companyName =
+          typeof item.proposal.companyName === "string" ? item.proposal.companyName : "Campus Drive";
+
+        if (driveId && startsAtRaw && endsAtRaw) {
+          const startsAt = new Date(startsAtRaw);
+          const endsAt = new Date(endsAtRaw);
+          if (!Number.isNaN(startsAt.getTime()) && !Number.isNaN(endsAt.getTime())) {
+            extraAuditPayload.driveId = driveId;
+            extraAuditPayload.room = room;
+            extraAuditPayload.startsAt = startsAt.toISOString();
+
+            if (isAccepted) {
+              const [existingEvent] = await tx
+                .select({ id: driveEvents.id })
+                .from(driveEvents)
+                .where(eq(driveEvents.driveId, driveId))
+                .limit(1);
+
+              if (existingEvent) {
+                await tx
+                  .update(driveEvents)
+                  .set({
+                    startsAt,
+                    endsAt,
+                    room,
+                    status: "confirmed",
+                    updatedAt: now,
+                  })
+                  .where(eq(driveEvents.id, existingEvent.id));
+              } else {
+                await tx.insert(driveEvents).values({
+                  id: crypto.randomUUID(),
+                  tenantId: session.tenantId,
+                  driveId,
+                  kind: "visit",
+                  title: `${companyName} — Confirmed Campus Slot`,
+                  startsAt,
+                  endsAt,
+                  room,
+                  status: "confirmed",
+                });
+              }
+
+              await tx
+                .update(drives)
+                .set({ windowStart: startsAt, windowEnd: endsAt, updatedAt: now })
+                .where(eq(drives.id, driveId));
+              affectedCount = 1;
+            }
+          }
+        }
+      } else if (item.kind === "fairness") {
+        auditPurpose = "governance_audit";
+        const reportId = typeof item.proposal.reportId === "string" ? item.proposal.reportId : null;
+        const driveId = typeof item.proposal.driveId === "string" ? item.proposal.driveId : null;
+        const groupKind = typeof item.proposal.groupKind === "string" ? item.proposal.groupKind : null;
+        if (reportId) extraAuditPayload.reportId = reportId;
+        if (driveId) extraAuditPayload.driveId = driveId;
+        if (groupKind) extraAuditPayload.groupKind = groupKind;
+        affectedCount = 1;
+
+        await tx.insert(notifications).values({
+          id: crypto.randomUUID(),
+          tenantId: session.tenantId,
+          userId: session.userId,
+          text: `Fairness review ${body.decision} for ${item.title}${reportId ? ` (report ${reportId.slice(0, 8)})` : ""}${note ? `: ${note}` : "."}`,
+          link: "/officer/drives",
+        });
+      } else if (item.kind === "at_risk") {
+        auditPurpose = "governance_audit";
+        const studentIds = Array.isArray(item.proposal.studentIds)
+          ? (item.proposal.studentIds as unknown[]).filter(
+              (id): id is string => typeof id === "string" && id.length > 0
+            )
+          : [];
+
+        if (isAccepted && studentIds.length > 0) {
+          await tx
+            .update(students)
+            .set({ needsSupportFlag: true, updatedAt: now })
+            .where(inArray(students.id, studentIds));
+          affectedCount = studentIds.length;
+          extraAuditPayload.flaggedStudentCount = studentIds.length;
+
+          const mentorRows = await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.role, "mentor"));
+
+          for (const mentor of mentorRows) {
+            await tx.insert(notifications).values({
+              id: crypto.randomUUID(),
+              tenantId: session.tenantId,
+              userId: mentor.id,
+              text: `${studentIds.length} student(s) were flagged for mentor support${note ? `: ${note}` : "."}`,
+              link: "/officer/cohort",
+            });
+          }
+          extraAuditPayload.mentorsNotified = mentorRows.length;
+        }
       }
 
       await appendAuditLog({
@@ -268,12 +381,13 @@ export async function POST(
         action: `approval_${body.decision}`,
         subjectType: "approval",
         subjectId: item.id,
-        purpose: "eligibility_evaluation",
+        purpose: auditPurpose,
         payload: {
           kind: item.kind,
           decision: body.decision,
           note,
           affectedCount,
+          ...extraAuditPayload,
         },
       });
 

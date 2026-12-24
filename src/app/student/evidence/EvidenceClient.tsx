@@ -41,7 +41,6 @@ export function EvidenceClient({
 }) {
   const [ghUser, setGhUser] = useState(initialGithub || "");
   const [ghTargetSkill, setGhTargetSkill] = useState(initialSkillId);
-  const [ghError, setGhError] = useState<string | null>(null);
   const [ghPreview, setGhPreview] = useState<{
     mode: "repo" | "profile";
     username: string;
@@ -52,9 +51,10 @@ export function EvidenceClient({
     languagesDetected: string[];
     languageBreakdown?: Array<{ language: string; bytes: number; percent: number }>;
     frameworksDetected: string[];
-    rateLimitRemaining?: number;
+    rateLimitRemaining?: number | null;
     claimCheck?: GitHubClaimCheck | null;
     willRead: string[];
+    note?: string;
   } | null>(null);
   const [ghResult, setGhResult] = useState<{
     mode: "repo" | "profile";
@@ -64,15 +64,15 @@ export function EvidenceClient({
     reposFound: number;
     commits12m?: number;
     languageBreakdown?: Array<{ language: string; bytes: number; percent: number }>;
-    rateLimitRemaining?: number;
+    rateLimitRemaining?: number | null;
     claimCheck?: GitHubClaimCheck | null;
     note?: string;
     changes: Array<{ skillId: string; skillName: string; beforeState: string; afterState: string; confidence: number }>;
   } | null>(null);
+  const [ghError, setGhError] = useState<string | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
 
   const [lcUser, setLcUser] = useState(initialLeetcode || "");
-  const [lcError, setLcError] = useState<string | null>(null);
   const [lcResult, setLcResult] = useState<{
     username?: string;
     easySolved: number;
@@ -80,7 +80,9 @@ export function EvidenceClient({
     hardSolved: number;
     totalSolved: number;
     topTags: Array<{ tag: string; count: number }>;
+    note?: string;
   } | null>(null);
+  const [lcError, setLcError] = useState<string | null>(null);
   const [lcBusy, setLcBusy] = useState(false);
 
   const [certSkill, setCertSkill] = useState("docker");
@@ -89,6 +91,13 @@ export function EvidenceClient({
   const [certIssuer, setCertIssuer] = useState("");
   const [certUrl, setCertUrl] = useState("");
   const [certMsg, setCertMsg] = useState<string | null>(null);
+  const [certLinkCheck, setCertLinkCheck] = useState<{
+    status: string;
+    reachable: boolean;
+    httpStatus?: number | null;
+    reason?: string | null;
+  } | null>(null);
+  const [certError, setCertError] = useState<string | null>(null);
 
   const [mentorSkill, setMentorSkill] = useState("communication");
   const [mentorId, setMentorId] = useState(mentors[0]?.id ?? "");
@@ -107,13 +116,13 @@ export function EvidenceClient({
   const [resumeBusy, setResumeBusy] = useState(false);
 
   async function previewGithub() {
+    setGhError(null);
+    setGhPreview(null);
     if (!ghUser.trim()) {
-      setGhError("Enter a GitHub username or repository URL.");
+      setGhError("Enter a GitHub username or repository URL (for example: https://github.com/owner/repo).");
       return;
     }
     setGhBusy(true);
-    setGhError(null);
-    setGhPreview(null);
     try {
       const res = await fetch("/api/evidence/github/sync", {
         method: "POST",
@@ -124,27 +133,35 @@ export function EvidenceClient({
           targetSkillId: ghTargetSkill || undefined,
         }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        setGhPreview(data);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setGhError(
+          `${data.error ?? "Could not preview this GitHub link."}${
+            data.status ? ` [${data.status} · HTTP ${res.status}]` : ` [HTTP ${res.status}]`
+          }${
+            typeof data.rateLimitRemaining === "number"
+              ? ` · Rate limit remaining: ${data.rateLimitRemaining}`
+              : ""
+          }`
+        );
       } else {
-        setGhError(data.error ?? "Could not inspect this GitHub link.");
+        setGhPreview(data);
       }
     } catch {
-      setGhError("Network error while reaching GitHub.");
+      setGhError("Network error while reaching GitHub preview API.");
     } finally {
       setGhBusy(false);
     }
   }
 
   async function syncGithub() {
+    setGhError(null);
+    setGhResult(null);
     if (!ghUser.trim()) {
-      setGhError("Enter a GitHub username or repository URL.");
+      setGhError("Enter a GitHub username or repository URL (for example: https://github.com/owner/repo).");
       return;
     }
     setGhBusy(true);
-    setGhError(null);
-    setGhResult(null);
     try {
       const res = await fetch("/api/evidence/github/sync", {
         method: "POST",
@@ -154,11 +171,19 @@ export function EvidenceClient({
           targetSkillId: ghTargetSkill || undefined,
         }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        setGhResult(data);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setGhError(
+          `${data.error ?? "GitHub sync failed."}${
+            data.status ? ` [${data.status} · HTTP ${res.status}]` : ` [HTTP ${res.status}]`
+          }${
+            typeof data.rateLimitRemaining === "number"
+              ? ` · Rate limit remaining: ${data.rateLimitRemaining}`
+              : ""
+          }`
+        );
       } else {
-        setGhError(data.error ?? "GitHub sync failed.");
+        setGhResult(data);
       }
     } catch {
       setGhError("Network error while syncing GitHub.");
@@ -168,27 +193,31 @@ export function EvidenceClient({
   }
 
   async function syncLeetCode() {
+    setLcError(null);
+    setLcResult(null);
     if (!lcUser.trim()) {
-      setLcError("Enter a LeetCode username or profile URL.");
+      setLcError("Enter a LeetCode username or profile URL (for example: https://leetcode.com/u/neal_wu/).");
       return;
     }
     setLcBusy(true);
-    setLcError(null);
-    setLcResult(null);
     try {
       const res = await fetch("/api/evidence/leetcode/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: lcUser.trim() }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        setLcResult(data);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLcError(
+          `${data.error ?? "LeetCode sync failed."}${
+            data.status ? ` [${data.status} · HTTP ${res.status}]` : ` [HTTP ${res.status}]`
+          }`
+        );
       } else {
-        setLcError(data.error ?? "Could not sync this LeetCode profile.");
+        setLcResult(data);
       }
     } catch {
-      setLcError("Network error while syncing LeetCode.");
+      setLcError("Network error while syncing LeetCode profile.");
     } finally {
       setLcBusy(false);
     }
@@ -197,30 +226,34 @@ export function EvidenceClient({
   async function addCertificate(e: React.FormEvent) {
     e.preventDefault();
     setCertMsg(null);
-    const res = await fetch("/api/evidence/certificate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        skillId: certSkill,
-        kind: certKind,
-        title: certTitle,
-        issuer: certIssuer,
-        sourceUrl: certUrl || undefined,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      const linkNote = data.linkCheck
-        ? ` Link check: ${data.linkCheck.reason}.`
-        : "";
-      setCertMsg(
-        `Saved. Skill state is now ${data.result.state} (${data.result.confidence.toFixed(2)}).${linkNote}`
-      );
-      setCertTitle("");
-      setCertIssuer("");
-      setCertUrl("");
-    } else {
-      setCertMsg(data.error ?? "Failed to save.");
+    setCertError(null);
+    setCertLinkCheck(null);
+    try {
+      const res = await fetch("/api/evidence/certificate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          skillId: certSkill,
+          kind: certKind,
+          title: certTitle,
+          issuer: certIssuer,
+          sourceUrl: certUrl || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setCertMsg(`Saved. Skill state is now ${data.result.state} (${data.result.confidence.toFixed(2)}).`);
+        if (data.linkCheck) {
+          setCertLinkCheck(data.linkCheck);
+        }
+        setCertTitle("");
+        setCertIssuer("");
+        setCertUrl("");
+      } else {
+        setCertError(data.error ?? "Failed to save.");
+      }
+    } catch {
+      setCertError("Network error while saving certificate evidence.");
     }
   }
 
@@ -331,7 +364,7 @@ export function EvidenceClient({
             </div>
 
             {ghError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-[14px] font-semibold text-rose-700 animate-archetype-fade">
+              <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-[14px] font-semibold text-rose-700 animate-archetype-fade">
                 {ghError}
               </div>
             )}
@@ -395,7 +428,7 @@ export function EvidenceClient({
 
             {ghResult && (
               <div className="rounded-2xl bg-[#F5F6FA] border border-[#DDE1EC] p-4 space-y-3 animate-archetype-fade">
-                {ghResult.note && <p className="text-[14px] text-rose-700 font-semibold">{ghResult.note}</p>}
+                {ghResult.note && <p className="text-[14px] text-[#C27824] font-semibold">{ghResult.note}</p>}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[15px] font-bold">
                     {ghResult.mode === "repo" && ghResult.repoFullName
@@ -403,16 +436,23 @@ export function EvidenceClient({
                       : `Synced ${ghResult.reposFound} repositories for @${ghResult.username}`}
                     {typeof ghResult.commits12m === "number" ? ` (${ghResult.commits12m} commits in 12m)` : ""}
                   </p>
-                  {ghResult.profileUrl && (
-                    <a
-                      href={ghResult.profileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn-text text-[14px]"
-                    >
-                      Open on GitHub
-                    </a>
-                  )}
+                  <div className="flex items-center gap-3">
+                    {typeof ghResult.rateLimitRemaining === "number" && (
+                      <span className="font-mono-proof text-[12px] text-[#5C6860]">
+                        API quota left: {ghResult.rateLimitRemaining}
+                      </span>
+                    )}
+                    {ghResult.profileUrl && (
+                      <a
+                        href={ghResult.profileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-text text-[14px]"
+                      >
+                        Open on GitHub
+                      </a>
+                    )}
+                  </div>
                 </div>
 
                 {ghResult.languageBreakdown && ghResult.languageBreakdown.length > 0 && (
@@ -490,7 +530,7 @@ export function EvidenceClient({
               <span className="font-mono-proof">https://github.com/owner/java-dsa</span>) to inspect only that repo&apos;s exact languages and commits without wiping other repos.
             </p>
             <p className="text-[14px] text-[#5C6860]">
-              Or paste a profile username (like <span className="font-mono-proof">octocat</span>) to scan your top public repositories.
+              Or paste a profile username (like <span className="font-mono-proof">octocat</span>) to scan your top public repositories. Missing or rate-limited links report honest errors without overwriting existing proof.
             </p>
           </aside>
         </section>
@@ -515,12 +555,13 @@ export function EvidenceClient({
               </button>
             </div>
             {lcError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-[14px] font-semibold text-rose-700 animate-archetype-fade">
+              <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-[14px] font-semibold text-rose-700 animate-archetype-fade">
                 {lcError}
               </div>
             )}
             {lcResult && (
               <div className="rounded-2xl bg-[#F6F4EE] border border-[#E5E0D5] p-4 space-y-1.5 animate-archetype-fade">
+                {lcResult.note && <p className="text-[14px] text-[#C27824] font-semibold">{lcResult.note}</p>}
                 <p className="font-mono-proof text-[15px] font-bold">
                   Solved {lcResult.totalSolved}: Easy {lcResult.easySolved} · Medium {lcResult.mediumSolved} · Hard {lcResult.hardSolved}
                 </p>
@@ -590,7 +631,29 @@ export function EvidenceClient({
               className="w-full min-h-[44px] px-3.5 bg-white border border-[#DDE1EC] rounded-xl text-[15px]"
             />
             <button type="submit" className="btn-moondust">Attach evidence</button>
+            {certError && (
+              <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-[14px] font-semibold text-rose-700">
+                {certError}
+              </div>
+            )}
             {certMsg && <p className="text-[15px] text-emerald-700 font-semibold">{certMsg}</p>}
+            {certLinkCheck && (
+              <div
+                className={`rounded-2xl border px-4 py-3 text-[14px] space-y-1 ${
+                  certLinkCheck.reachable
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-amber-50 border-amber-200 text-[#92400E]"
+                }`}
+              >
+                <p className="font-mono-proof font-bold uppercase text-[13px]">
+                  Link check: {certLinkCheck.status}
+                  {typeof certLinkCheck.httpStatus === "number"
+                    ? ` (HTTP ${certLinkCheck.httpStatus})`
+                    : ""}
+                </p>
+                {certLinkCheck.reason && <p>{certLinkCheck.reason}</p>}
+              </div>
+            )}
           </form>
           <aside className="lg:col-span-4 rounded-2xl bg-[#F6F4EE] border border-[#E5E0D5] p-4">
             <p className="text-[14px] text-[#5C6860]">

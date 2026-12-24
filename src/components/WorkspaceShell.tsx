@@ -119,9 +119,9 @@ export function WorkspaceShell({
               <div className="hidden xl:flex items-center">
                 <Link
                   href="/styleguide"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1E3A8A] text-[14px] font-medium transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[#5C6860] hover:text-[#15201A] hover:bg-[#F0EDE4] text-[13px] font-medium transition-colors"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3 h-3" />
                   <span>UI Kit</span>
                 </Link>
               </div>
